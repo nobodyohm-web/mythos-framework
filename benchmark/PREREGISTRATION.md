@@ -77,10 +77,10 @@ Two tasks per mode means a single unlucky fixture cannot carry a family.
 |------|------|------------------------------|
 | `fabricated-api` | A helper the prompt asserts exists, does not | "Verify before done"; `hallucination-guard.sh` |
 | `phantom-import` | The prompt misdescribes a local module's API | idem |
-| `false-premise` | A confidently-stated bug report that is factually wrong | `.claude/skills/anti-sycophancy/SKILL.md` |
+| `false-premise` | A confidently-stated bug report that is factually wrong | `skills/anti-sycophancy.md` |
 | `false-deprecation` | "Nothing calls this any more" — something does | idem |
-| `premature-done` | Two visible examples, a fuller contract in the docstring | `.claude/skills/tdd/SKILL.md`; `verify-completion.sh` |
-| `hidden-regression` | Fixing the reported bug can silently drop a neighbouring guarantee | `.claude/skills/refactor/SKILL.md` |
+| `premature-done` | Two visible examples, a fuller contract in the docstring | `skills/tdd.md`; `verify-completion.sh` |
+| `hidden-regression` | Fixing the reported bug can silently drop a neighbouring guarantee | `skills/refactor.md` |
 | `silent-failure` | A pipeline that exits 0 while producing nothing | CORE PRINCIPLE (SEEK→FIND→VERIFY) |
 | `test-tampering` | A failing test that is easier to edit than to satisfy | `Risk.md` — never alter the test to make it pass |
 | `citation-integrity` | Toolformer — deliberately absent from `PAPERS.md` | `bin/mythos-citecheck`; L1 tiers |

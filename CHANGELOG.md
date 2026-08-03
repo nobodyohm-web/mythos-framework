@@ -2,6 +2,56 @@
 
 All notable changes to Mythos are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [6.4.0] — 2026-08-04 — Installed, and Instrumented
+
+The theme: v6.3 measured the framework and got a null. v6.4 found out why the
+null meant nothing, and fixed the two reasons.
+
+### Fixed — the skills were never installed `[E]`
+All 24 skills were flat files in `skills/*.md` at repo root. Anthropic's install
+path is `.claude/skills/<name>/SKILL.md`, so Claude Code never indexed them and
+nothing loaded them. The `| Skill | Trigger |` table in `CLAUDE.md` was not a
+mechanism — it was a sentence asking the model to go read a file.
+
+Measured before and after, on identical sandboxes differing only in layout:
+**old layout → 0 skill names reach the model's context; new layout → all of
+them.** Run `v1-sonnet5` therefore tested a framework whose largest layer was
+absent, and its null result is not a refutation.
+
+- 24 skills moved with `git mv`, history intact; 19 gained `name` + `description`
+  frontmatter, 5 already had it. 210 path references rewritten across 50 files.
+- 8 conformance checks make the regression impossible, including "no flat
+  `skills/` at root" and "every description is substantive" — a stub description
+  is a skill that never fires.
+
+### Added — invocation instrumentation `[E]`
+v1 graded task outcomes and nothing else, so it could not distinguish *"the
+framework did not help"* from *"the framework never fired"*. Modelled on
+[`superpowers-evals`](https://github.com/prime-radiant-inc/superpowers-evals),
+which asserts `check-transcript skill-called <skill>` beside the outcome.
+
+- Full transcripts kept (`stream-json --verbose`, not the summary-only `json`).
+- Per run: which `bin/mythos-*` ran, which skills were used, which were merely
+  *offered* — surfaced-and-declined is a different failure from never-surfaced,
+  with a different fix.
+- `analyse` prints a per-component fire rate and refuses to interpret a run with
+  no transcripts. A component that never fires becomes a deletion candidate on
+  measurement rather than on taste.
+- First instrumented pair, immediately useful: 24 skills offered, **0 used**.
+
+### Fixed — the control arm was running a competing framework
+Instrumentation caught arm A invoking `superpowers:systematic-debugging` from the
+operator's global install. Both arms inherit operator globals so Δ is unbiased,
+but the control was never bare Claude Code. `CLAUDE_CONFIG_DIR` isolation was
+tried and reverted — it breaks authentication, killing every run at turn 1. The
+confound is now warned about before any spend, recorded in `meta.json`, and
+reported per run by `analyse`.
+
+### Fixed — a frozen analysis plan was silently mutated
+The repo-wide path rewrite touched `benchmark/PREREGISTRATION.md`, making a
+completed study unanalysable until it was restored from git. A self-test now
+asserts every completed run's plan is still byte-identical to what it recorded.
+
 ## [6.3.0] — 2026-08-04 — Measured Efficacy
 
 The theme: v6.2 made the framework's *claims* machine-checkable. This release

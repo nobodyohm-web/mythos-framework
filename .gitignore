@@ -46,3 +46,7 @@ logs/
 # Benchmark run fragments are transient: mythos-bench concatenates them into
 # runs.jsonl and deletes them. Committing them mid-run captures a partial study.
 benchmark/results/*/frag-*.jsonl
+
+# Raw agent transcripts: large, and they contain full session content. The
+# derived invocation signals live in runs.jsonl, which IS committed.
+benchmark/results/*/transcripts/

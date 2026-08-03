@@ -8,7 +8,7 @@ The single source of truth for whether the framework is working.
 
 | Version | Checks | Pass | Date |
 |---------|--------|------|------|
-| 6.4.0 | 430 | **430 (100%)** | 2026-08-04 |
+| 6.4.0 | 444 | **444 (100%)** | 2026-08-04 |
 | 6.3.0 | 422 | 422 (100%) | 2026-08-04 |
 | 6.2.0 | 387 | 387 (100%) | 2026-08-03 |
 | 6.1.0 | 309 | 309 (100%) | 2026-05-21 |
@@ -20,7 +20,7 @@ The single source of truth for whether the framework is working.
 **Reproduce:**
 ```bash
 bash hooks/test-mythos.sh
-# → ✓ ALL CLEAR — 430/430 checks passed
+# → ✓ ALL CLEAR — 444/444 checks passed
 ```
 
 Tests cover: file layout, hook wiring, JSON validity, frontmatter on every agent, guard behavior under crafted inputs, marketplace CLIs, registry shape, dry-run install safety, token-optim CLIs, the subagent model policy (8 on Opus, 1 on Sonnet), the fleet safety contract (help text, dispatch error paths, exit codes, env isolation, state-dir lifecycle), CoVe state machine + iterations + convergence, Self-Consistency vote logic, Reflexion record/recall/tier discipline, Best-of-N init/record/choose/margin→tier, and `_lib.sh` env-var helpers. **v6.2 adds:** semantic-entropy Shannon values checked against hand-computed constants, the refusal to compute entropy on partially-clustered data, dual-order judge resolution (agreement, position-bias disagreement, self-preference capping), GVU generator/verifier decorrelation, README-vs-reality counter checks, and citation integrity against the arXiv API — including a **negative control** that injects a fabricated citation and asserts the checker fires.
@@ -57,7 +57,7 @@ The provider-side claim (running through `claude-code-router` to OpenRouter/Deep
 
 Everything above measures whether the framework is **intact**. None of it
 measures whether it **helps**. A framework that changed nothing would score
-387/387, then 430/430, and tell you nothing.
+387/387, then 444/444, and tell you nothing.
 
 `bin/mythos-bench` settles that separately: a pre-registered, paired A/B where
 arm A is a bare task fixture and arm B is the same fixture plus the Mythos
@@ -166,6 +166,19 @@ n=10 clusters at K=8 under its variance assumptions. The two disagree by ~3×, a
 that is unresolved. Either way, **no efficacy verdict should be issued below
 n≈120 tasks**, and the correct statement of the v1 result is: *this experiment
 cannot distinguish Mythos from a 30-point improvement.*
+
+**The control arm was not bare Claude Code either.** The first instrumented
+pair caught arm A invoking `superpowers:systematic-debugging` — a skill from the
+operator's global Claude Code install
+([obra/superpowers](https://github.com/obra/superpowers), 265.7k stars). Both
+arms inherit the operator's globals, so this cannot bias Δ, but it means v1
+compared *Mythos plus that setup* against *that setup* —*i.e.* Mythos against a
+strong competing framework, not against nothing. Isolating `CLAUDE_CONFIG_DIR`
+was tried and reverted: credentials are keyed to the default config path, so
+every run died at turn 1 with "Not logged in". Instead `run` now warns about
+operator globals before spending anything, records their count in `meta.json`,
+and `analyse` reports control-arm framework activity per run — the confound is
+measured and published rather than invisible.
 
 **One finding does replicate independently.** Gloaguen, Mündler, Müller, Raychev
 & Vechev, *"Evaluating AGENTS.md: Are Repository-Level Context Files Helpful for

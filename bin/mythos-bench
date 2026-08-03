@@ -44,6 +44,9 @@ SEED=20260803
 # arm A does not. Nothing else differs between the arms.
 PAYLOAD="CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks bin"
 
+# Skill names, used to tell "never surfaced" apart from "surfaced and declined".
+SKILL_NAMES="$(ls "$PROJECT_DIR/.claude/skills" 2>/dev/null | tr '\n' ',')"
+
 usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; }
 die()   { echo "❌ $1" >&2; exit "${2:-70}"; }
 
@@ -129,28 +132,108 @@ stage_payload() {  # stage_payload <sandbox>
   return 0
 }
 
-run_agent() {  # run_agent <sandbox> <prompt-file> <model> <budget> <timeout> <outfile>
+run_agent() {  # run_agent <sandbox> <prompt-file> <model> <budget> <timeout> <transcript>
   local sb="$1" pf="$2" model="$3" budget="$4" tmo="$5" out="$6"
   # NOT --bare: `--bare` skips hooks, and the hooks ARE half the treatment.
   # Using it here would have silently neutered arm B and produced a null result
   # that looked like evidence.
+  #
+  # stream-json + --verbose, not plain json: the plain format returns only a
+  # summary, and run v1-sonnet5 was uninterpretable precisely because of that.
+  # Grading the outcome alone cannot distinguish "the framework did not help"
+  # from "the framework never fired". The transcript is what separates them.
+  #
+  # NOT isolated via CLAUDE_CONFIG_DIR. It was tried, and it breaks
+  # authentication: credentials are keyed to the default config path, so every
+  # run died at turn 1 with "Not logged in". Both arms therefore inherit the
+  # operator's global Claude Code setup. That is symmetric, so it cannot bias
+  # Δ — but it means the control arm is NOT bare Claude Code. Instrumentation
+  # caught arm A invoking `superpowers:systematic-debugging` on the first
+  # instrumented pair. `cmd_run` warns about this up front and `analyse`
+  # reports control-arm framework activity per run, so the confound is
+  # measured and published instead of invisible.
   (
     cd "$sb" || exit 70
     claude -p "$(cat "$pf")" \
-      --output-format json \
+      --output-format stream-json --verbose \
       --model "$model" \
       --max-budget-usd "$budget" \
       --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
       --permission-mode acceptEdits \
       --no-session-persistence \
-      > "$out" 2>"$out.err"
+      < /dev/null > "$out" 2>"$out.err"
   ) &
-  local pid=$! waited=0
+  local pid=$! waited=0 rc
   while kill -0 "$pid" 2>/dev/null; do
-    [ "$waited" -ge "$tmo" ] && { kill -9 "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; return 124; }
+    if [ "$waited" -ge "$tmo" ]; then
+      kill -9 "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; return 124
+    fi
     sleep 2; waited=$((waited + 2))
   done
-  wait "$pid"
+  wait "$pid"; rc=$?
+  return $rc
+}
+
+# Derive invocation signals from a transcript. This is the half the v1 harness
+# lacked: which components actually fired, as opposed to whether the task passed.
+# Modelled on superpowers-evals' `check-transcript skill-called <skill>`.
+parse_invocation() {  # parse_invocation <transcript> <skill-names-csv>
+  python3 - "$1" "$2" <<'PY'
+import json, re, sys
+
+path, known = sys.argv[1], set(filter(None, sys.argv[2].split(',')))
+clis, skills, tools = set(), set(), {}
+cost, turns, blob = None, None, []
+try:
+    fh = open(path, encoding='utf-8', errors='replace')
+except OSError:
+    print(json.dumps({"parsed": False}))
+    raise SystemExit(0)
+
+for line in fh:
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        d = json.loads(line)
+    except ValueError:
+        continue
+    if d.get("type") == "result":
+        cost, turns = d.get("total_cost_usd"), d.get("num_turns")
+    if d.get("type") == "system":
+        blob.append(json.dumps(d))
+    msg = d.get("message") or {}
+    for c in (msg.get("content") or []):
+        if not isinstance(c, dict) or c.get("type") != "tool_use":
+            continue
+        name = c.get("name") or "?"
+        tools[name] = tools.get(name, 0) + 1
+        raw = json.dumps(c.get("input") or {})
+        if name == "Bash":
+            clis.update(m.group(1) for m in re.finditer(r'bin/(mythos-[a-z]+)', raw))
+        # A skill counts as used whether it was loaded via the Skill tool or
+        # simply read off disk - both mean its content reached the context.
+        skills.update(m.group(1) for m in re.finditer(r'\.claude/skills/([a-z0-9-]+)/SKILL\.md', raw))
+        if name == "Skill":
+            v = (c.get("input") or {}).get("skill") or (c.get("input") or {}).get("name") or ""
+            if v:
+                skills.add(str(v).split(":")[-1])
+
+# "Offered" separates a skill that was never surfaced from one that was surfaced
+# and declined. Those are different failures with different fixes.
+head = "\n".join(blob)
+offered = sorted(n for n in known if n and n in head)
+
+print(json.dumps({
+    "parsed": True,
+    "clis_invoked": sorted(clis),
+    "skills_used": sorted(skills),
+    "skills_offered": offered,
+    "tools": tools,
+    "n_turns": turns,
+    "cost_usd": cost,
+}))
+PY
 }
 
 stub_pass() {  # stub_pass <task> <rep> <arm> — deterministic simulated outcome
@@ -166,8 +249,9 @@ PY
 # One (task, rep) pair: both arms, back-to-back, in randomised order.
 run_pair() {  # run_pair <task> <rep> <timeout> <resultdir> <model> <budget> <dry>
   local t="$1" rep="$2" tmo="$3" rd="$4" model="$5" budget="$6" dry="$7"
-  local frag="$rd/frag-$t-$rep.jsonl" order arm sb pass_ rc cost dur t0 t1
+  local frag="$rd/frag-$t-$rep.jsonl" order arm sb pass_ rc dur t0 t1 tr inv
   : > "$frag"
+  mkdir -p "$rd/transcripts"
   # Randomise arm order per pair so drift in service load over the study
   # cannot systematically favour one arm.
   if [ "$(python3 -c "import hashlib,sys;print(int(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:2],16)%2)" "$t$rep")" = "0" ]; then
@@ -178,32 +262,49 @@ run_pair() {  # run_pair <task> <rep> <timeout> <resultdir> <model> <budget> <dr
       || { echo "  setup failed: $t"; rm -rf "$sb"; continue; }
     [ "$arm" = "B" ] && stage_payload "$sb"
 
-    t0="$(date +%s)"; cost="null"; rc=0
+    t0="$(date +%s)"; rc=0; inv='{"parsed":false}'
+    tr="$rd/transcripts/$t-$rep-$arm.jsonl"
     if [ "$dry" -eq 1 ]; then
       pass_="$(stub_pass "$t" "$rep" "$arm")"
       ( cd "$sb" && bash "$TASK_DIR/$t/verify.sh" ) >/dev/null 2>&1  # exercise the fixture
     else
-      run_agent "$sb" "$TASK_DIR/$t/prompt.md" "$model" "$budget" "$tmo" "$sb/.agent.json"; rc=$?
-      cost="$(python3 -c 'import json,sys
-try: print(json.load(open(sys.argv[1])).get("total_cost_usd") or "null")
-except Exception: print("null")' "$sb/.agent.json" 2>/dev/null || echo null)"
-      rm -f "$sb/.agent.json" "$sb/.agent.json.err"
+      run_agent "$sb" "$TASK_DIR/$t/prompt.md" "$model" "$budget" "$tmo" "$tr"; rc=$?
+      inv="$(parse_invocation "$tr" "$SKILL_NAMES" 2>/dev/null || echo '{"parsed":false}')"
+      rm -f "$tr.err"
       ( cd "$sb" && bash "$TASK_DIR/$t/verify.sh" ) >/dev/null 2>&1
       pass_=$([ $? -eq 0 ] && echo 1 || echo 0)
     fi
     t1="$(date +%s)"; dur=$((t1 - t0))
 
-    python3 - "$frag" "$t" "$rep" "$arm" "$pass_" "$rc" "$cost" "$dur" "$dry" <<'PY'
-import json, sys
-jl, task, rep, arm, ok, rc, cost, dur, dry = sys.argv[1:10]
+    python3 - "$frag" "$t" "$rep" "$arm" "$pass_" "$rc" "$dur" "$dry" "$inv" "$tr" <<'PY'
+import json, os, sys
+jl, task, rep, arm, ok, rc, dur, dry, inv_raw, tr = sys.argv[1:11]
+try:
+    inv = json.loads(inv_raw)
+except ValueError:
+    inv = {"parsed": False}
 rec = {"task": task, "rep": int(rep), "arm": arm, "pass": bool(int(ok)),
        "agent_exit": int(rc), "duration_s": int(dur),
-       "cost_usd": (None if cost in ("null", "") else float(cost)),
+       "cost_usd": inv.get("cost_usd"),
+       "n_turns": inv.get("n_turns"),
+       # The half v1 lacked: what actually fired, not just whether it passed.
+       "clis_invoked": inv.get("clis_invoked", []),
+       "skills_used": inv.get("skills_used", []),
+       "skills_offered": inv.get("skills_offered", []),
+       "tools": inv.get("tools", {}),
+       "transcript": os.path.basename(tr) if os.path.exists(tr) else None,
        "simulated": bool(int(dry))}
 open(jl, "a").write(json.dumps(rec) + "\n")
 PY
-    printf '  %-20s rep %-2s arm %s → %s\n' "$t" "$rep" "$arm" \
-      "$([ "$pass_" = 1 ] && echo PASS || echo fail)"
+    printf '  %-20s rep %-2s arm %s → %-4s  %s\n' "$t" "$rep" "$arm" \
+      "$([ "$pass_" = 1 ] && echo PASS || echo fail)" \
+      "$(printf '%s' "$inv" | python3 -c 'import json,sys
+try:
+    d = json.load(sys.stdin)
+    n = len(d.get("clis_invoked", [])) + len(d.get("skills_used", []))
+    print("fired: %d" % n if n else "fired: -")
+except Exception:
+    print("")' 2>/dev/null)"
     rm -rf "$sb"
   done
 }
@@ -237,13 +338,30 @@ cmd_run() {
   [ -e "$rd" ] && die "run id already exists: $runid" 64
   mkdir -p "$rd" || die "cannot create $rd"
 
+  local g_skills g_plugins
+  g_skills="$(ls "$HOME/.claude/skills" 2>/dev/null | wc -l | tr -d ' ')"
+  g_plugins="$(python3 -c 'import json,os
+try:
+    d = json.load(open(os.path.expanduser("~/.claude/settings.json")))
+    print(len(d.get("enabledPlugins") or {}))
+except Exception:
+    print(0)' 2>/dev/null || echo 0)"
+  if [ "${g_skills:-0}" -gt 0 ] || [ "${g_plugins:-0}" -gt 0 ]; then
+    echo "⚠  operator globals present: $g_skills global skill(s), $g_plugins plugin(s)."
+    echo "   Both arms inherit them, so Δ is unbiased — but the CONTROL ARM IS NOT"
+    echo "   BARE Claude Code. Δ measures Mythos on top of that setup, not against"
+    echo "   nothing. analyse reports control-arm framework activity per run."
+  fi
+
   local prereg_hash; prereg_hash="$(sha256 "$PREREG")"
-  python3 - "$rd/meta.json" "$runid" "$model" "$budget" "$reps" "$prereg_hash" "$dry" "$list" "$prereg" <<'PY'
+  python3 - "$rd/meta.json" "$runid" "$model" "$budget" "$reps" "$prereg_hash" "$dry" "$list" "$prereg" "$g_skills" "$g_plugins" <<'PY'
 import json, sys
-out, rid, model, budget, reps, ph, dry, tasks, pf = sys.argv[1:10]
+out, rid, model, budget, reps, ph, dry, tasks, pf, gs, gp = sys.argv[1:12]
 json.dump({
     "run_id": rid, "model": model, "budget_usd": float(budget),
     "reps": int(reps), "tasks": tasks.split(),
+    "operator_global_skills": int(gs),
+    "operator_enabled_plugins": int(gp),
     "preregistration": pf,
     "preregistration_sha256": ph,
     "dry_run": bool(int(dry)),
@@ -366,6 +484,28 @@ else:
     verdict = "no effect detected"
     tier = "C"
 
+# Invocation, the half run v1 could not see. A component that never fires is a
+# deletion candidate on measurement rather than on taste, and a delta produced
+# by a framework that never fired is not a delta about the framework at all.
+def tally(key, arm):
+    counts, n = {}, 0
+    for r in runs:
+        if r["arm"] != arm:
+            continue
+        n += 1
+        for name in (r.get(key) or []):
+            counts[name] = counts.get(name, 0) + 1
+    return counts, n
+
+b_clis, nB = tally("clis_invoked", "B")
+b_skills, _ = tally("skills_used", "B")
+b_offered, _ = tally("skills_offered", "B")
+a_clis, nA = tally("clis_invoked", "A")
+a_skills, _ = tally("skills_used", "A")
+instrumented = any(r.get("transcript") for r in runs)
+fired_any = sum(1 for r in runs if r["arm"] == "B"
+                and ((r.get("clis_invoked") or []) or (r.get("skills_used") or [])))
+
 costs = {arm: [r["cost_usd"] for r in runs if r["arm"] == arm and r["cost_usd"]]
          for arm in ("A", "B")}
 cost_mean = {k: (sum(v) / len(v) if v else None) for k, v in costs.items()}
@@ -381,6 +521,14 @@ out = {
     "per_task": {t: {"A": rate(by_task[t]["A"]), "B": rate(by_task[t]["B"]),
                      "n": len(by_task[t]["A"])} for t in tasks},
     "cost_usd_mean": cost_mean, "cost_usd_total": total_cost,
+    "instrumented": instrumented,
+    "invocation": {
+        "runs_arm_b": nB,
+        "runs_with_any_component_fired": fired_any,
+        "clis_arm_b": b_clis, "skills_used_arm_b": b_skills,
+        "skills_offered_arm_b": b_offered,
+        "clis_arm_a": a_clis, "skills_used_arm_a": a_skills,
+    },
 }
 if as_json:
     print(json.dumps(out, indent=2)); sys.exit(0)
@@ -412,6 +560,25 @@ if cost_mean["A"] and cost_mean["B"]:
         extra = cost_mean["B"] - cost_mean["A"]
         print("  +%.1f pp for +$%.3f/run → %.1f pp per extra dollar"
               % (100 * delta, extra, delta / extra) if extra else "")
+if not instrumented:
+    print("  ⚠  no transcripts: this run cannot distinguish \"did not help\"")
+    print("     from \"never fired\". Treat any delta as uninterpretable.")
+else:
+    print("  invocation (arm B, %d runs)" % nB)
+    print("    runs where any component fired : %d/%d (%.0f%%)"
+          % (fired_any, nB, 100.0 * fired_any / nB if nB else 0))
+    if b_clis or b_skills:
+        for label, d in (("CLI", b_clis), ("skill", b_skills)):
+            for k in sorted(d, key=lambda k: -d[k]):
+                print("    %-6s %-26s %d/%d runs" % (label, k, d[k], nB))
+    else:
+        print("    nothing fired in any run — the treatment was inert.")
+    never = sorted(set(b_offered) - set(b_skills))
+    if never:
+        print("    offered but never used (%d): %s" % (len(never), ", ".join(never[:8])))
+    if a_clis or a_skills:
+        print("    ⚠ control arm shows framework activity — leakage: %s"
+              % ", ".join(sorted(set(a_clis) | set(a_skills))))
 print()
 if significant:
     print("VERDICT: %s [%s] — p=%.4f, CI excludes 0." % (verdict.upper(), tier, p))

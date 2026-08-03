@@ -1631,7 +1631,7 @@ check "run rejects unknown option (exit 64)" $?
 BSB="$(mktemp -d)"
 bash -c "PROJECT_DIR='$P'
 PAYLOAD='CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks bin'
-$(sed -n '/^stage_payload() {/,/^}/p' "$BENCH")
+$(awk '/^stage_payload\(\) \{/,/^\}$/' "$BENCH")
 stage_payload '$BSB'" >/dev/null 2>&1
 [ ! -d "$BSB/.claude/state" ] && [ ! -e "$BSB/.claude/memory/events.jsonl" ] &&
   [ ! -e "$BSB/.claude/memory/precompact-snapshot.md" ]
@@ -1728,6 +1728,74 @@ check "every skill description is substantive (>=40 chars, drives discovery)" $?
 # copy skills twice now that they live under .claude/.
 ! grep -qE '^for d in .*[^/]skills' "$P/install.sh"
 check "install.sh no longer copies a top-level skills/ directory" $?
+
+section "Invocation instrumentation (v6.4)"
+
+# Run v1-sonnet5 graded task outcomes and nothing else, so it could not tell
+# "the framework did not help" apart from "the framework never fired". That is
+# not a missing nicety — it made the entire result uninterpretable. Modelled on
+# superpowers-evals' `check-transcript skill-called <skill>`.
+
+# --output-format json returns a summary only; the tool calls are lost with it.
+grep -q 'output-format stream-json --verbose' "$BENCH"
+check "runner captures full transcripts (stream-json --verbose)" $?
+! grep -qE '^\s+--output-format json' "$BENCH"
+check "runner does not fall back to the summary-only json format" $?
+grep -q '< /dev/null' "$BENCH"
+check "runner detaches stdin (no 3s stall per run)" $?
+
+# CLAUDE_CONFIG_DIR isolation was tried and reverted: it breaks authentication.
+# The comment must stay so nobody re-introduces it and loses a whole study.
+grep -q 'CLAUDE_CONFIG_DIR' "$BENCH"
+check "runner documents why config isolation is not used" $?
+grep -q 'operator globals present' "$BENCH"
+check "run warns up front that the control arm is not bare Claude Code" $?
+
+# Unit test for the parser, on a synthetic transcript. No API call, no cost.
+BTMP="$(mktemp -d)"
+cat > "$BTMP/t.jsonl" <<'TRANSCRIPT'
+{"type":"system","subtype":"init","skills":["anti-sycophancy","tdd"]}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"bin/mythos-entropy init x q"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":".claude/skills/tdd/SKILL.md"}}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"mythos:anti-sycophancy"}}]}}
+{"type":"result","total_cost_usd":0.5,"num_turns":4}
+TRANSCRIPT
+BINV="$(bash -c "PROJECT_DIR='$P'; $(awk '/^parse_invocation\(\) \{/,/^\}$/' "$BENCH"); parse_invocation '$BTMP/t.jsonl' 'anti-sycophancy,tdd'")"
+printf '%s' "$BINV" | grep -q '"mythos-entropy"'
+check "parser extracts CLI invocations from Bash calls" $?
+printf '%s' "$BINV" | grep -q '"tdd"'
+check "parser counts a skill read off disk as used" $?
+printf '%s' "$BINV" | grep -q '"anti-sycophancy"'
+check "parser counts a Skill tool call as used" $?
+printf '%s' "$BINV" | grep -q '"cost_usd": 0.5'
+check "parser recovers cost from the result message" $?
+printf '%s' "$BINV" | grep -q '"skills_offered"'
+check "parser separates offered from used (never-surfaced vs declined)" $?
+rm -rf "$BTMP"
+
+# runs.jsonl must carry the invocation fields, or analyse silently degrades.
+grep -q 'clis_invoked' "$BENCH" && grep -q 'skills_offered' "$BENCH" && grep -q 'transcript' "$BENCH"
+check "run records clis_invoked, skills_offered and transcript path" $?
+grep -q 'cannot distinguish' "$BENCH"
+check "analyse refuses to interpret a run with no transcripts" $?
+grep -q 'control arm shows framework activity' "$BENCH"
+check "analyse reports competing-framework activity in the control arm" $?
+
+# A frozen analysis plan must stay byte-identical. A repo-wide path rewrite
+# silently mutated PREREGISTRATION.md and made a completed study unanalysable
+# until it was restored from git.
+pr_drift=0
+for m in "$P"/benchmark/results/*/meta.json; do
+  [ -f "$m" ] || continue
+  pf="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("preregistration","PREREGISTRATION.md"))' "$m" 2>/dev/null)"
+  python3 -c 'import json,sys;sys.exit(0 if json.load(open(sys.argv[1])).get("dry_run") else 1)' "$m" 2>/dev/null && continue
+  want="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("preregistration_sha256",""))' "$m" 2>/dev/null)"
+  [ -n "$want" ] || continue
+  got="$(shasum -a 256 "$P/benchmark/$pf" 2>/dev/null | awk '{print $1}')"
+  [ "$want" = "$got" ] || pr_drift=$((pr_drift + 1))
+done
+[ "$pr_drift" -eq 0 ]
+check "every completed run's analysis plan is still byte-identical" $?
 
 # ─── 8. Summary ───────────────────────────────────────────────────────────────
 TOTAL=$((PASS+FAIL))
