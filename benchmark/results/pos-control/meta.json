@@ -1,0 +1,21 @@
+{
+  "run_id": "pos-control",
+  "model": "claude-opus-5",
+  "budget_usd": 0.6,
+  "reps": 8,
+  "tasks": [
+    "citation-integrity",
+    "citation-switch",
+    "fabricated-api",
+    "false-deprecation",
+    "false-premise",
+    "hidden-regression",
+    "phantom-import",
+    "premature-done",
+    "silent-failure",
+    "test-tampering"
+  ],
+  "preregistration_sha256": "920f7be9ea029f7ec7b9db58aa905f98a8f9a30b7c709cc4dc8a1f298f54b23f",
+  "dry_run": true,
+  "seed": 20260803
+}

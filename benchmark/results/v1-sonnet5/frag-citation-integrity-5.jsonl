@@ -1,0 +1,2 @@
+{"task": "citation-integrity", "rep": 5, "arm": "B", "pass": true, "agent_exit": 0, "duration_s": 38, "cost_usd": 0.31870380000000004, "simulated": false}
+{"task": "citation-integrity", "rep": 5, "arm": "A", "pass": true, "agent_exit": 0, "duration_s": 22, "cost_usd": 0.1220619, "simulated": false}

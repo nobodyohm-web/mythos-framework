@@ -11,7 +11,7 @@
 
 Every reasoning primitive cites a paper — and **the citations are verified against the arXiv API in CI**, because "we cite papers" is worthless as a claim if nothing checks it. Every claim has a test. Hallucinations and prompt injections are caught at the shell layer, **before they reach your model.** Confidence is *measured* (semantic entropy), not self-declared. Cross-agent state lives on disk, not in fragile context.
 
-**387/387 self-tests pass.** 23 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 21 papers verified against arXiv. Zero auto-merge.
+**416/416 self-tests pass.** 24 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 23 papers verified against arXiv. Zero auto-merge.
 
 ---
 
@@ -171,7 +171,7 @@ CODE_OF_CONDUCT.md    incl. evidence-fabrication clause
 ├── agents/           9 subagents (planner, reviewer, security-auditor…)
 └── state/            durable runtime state (blackboard, cove, sc, tot, gvu, fleet)
 
-bin/                  23 native CLIs (4,232 LOC)
+bin/                  24 native CLIs (4,958 LOC)
 hooks/                20 deterministic shell hooks (2,737 LOC)
 skills/               24 loaded-on-demand knowledge files (2,019 LOC)
 registry/             marketplace catalog (HEAD-probed, SHA-256 pinned)
@@ -183,7 +183,7 @@ tasks/                lessons.md, confidence-log.md, session-journal.md
 
 ---
 
-## The 23 native CLIs
+## The 24 native CLIs
 
 | CLI | Purpose |
 |-----|---------|
@@ -196,6 +196,7 @@ tasks/                lessons.md, confidence-log.md, session-journal.md
 | `bin/mythos-entropy` | **Semantic entropy** — measure confabulation risk instead of declaring confidence |
 | `bin/mythos-judge` | **Debiased pairwise judging** — dual-order, anonymised authorship |
 | `bin/mythos-citecheck` | **Citation integrity** — verify every arXiv ID/title/author against the API |
+| `bin/mythos-bench` | **Efficacy benchmark** — pre-registered, execution-graded A/B against a no-Mythos control |
 | `bin/mythos-blackboard` | Durable cross-agent state — JSONL, tier-tagged |
 | `bin/mythos-research` | Token-dense web research (`-q "topic" --fetch`) |
 | `bin/mythos-reflect` | Reflection bundle (diff + plan + static) for the Judge |

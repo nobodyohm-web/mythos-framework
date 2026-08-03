@@ -1516,6 +1516,129 @@ check "skills/tot.md cites ToT primary source arXiv:2305.10601" $?
 grep -q "2305.10601" "$P/bin/mythos-tot"
 check "bin/mythos-tot cites ToT primary source arXiv:2305.10601" $?
 
+section "Efficacy benchmark (v6.3)"
+
+BENCH="$P/bin/mythos-bench"
+
+# 7j.1 CLI exists, parses, documents itself
+[ -x "$BENCH" ]
+check "mythos-bench is executable" $?
+bash -n "$BENCH" 2>/dev/null
+check "mythos-bench parses under bash -n" $?
+for sub in list calibrate run analyse report power; do
+  "$BENCH" --help 2>/dev/null | grep -q "$sub"
+  check "mythos-bench help documents '$sub'" $?
+done
+
+# 7j.2 The analysis plan exists and names its registered design
+[ -f "$P/benchmark/PREREGISTRATION.md" ]
+check "PREREGISTRATION.md exists" $?
+grep -q "claude-sonnet-5" "$P/benchmark/PREREGISTRATION.md"
+check "pre-registration names the registered model" $?
+grep -qi "10 tasks × 8" "$P/benchmark/PREREGISTRATION.md"
+check "pre-registration states the registered design" $?
+
+# 7j.3 Task suite shape — 10 clusters, as pre-registered and as powered
+bench_tasks=$(find "$P/benchmark/tasks" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')
+[ "$bench_tasks" -eq 10 ]
+check "benchmark has 10 tasks (actual: $bench_tasks)" $?
+bench_incomplete=0
+for d in "$P"/benchmark/tasks/*/; do
+  for f in task.json prompt.md setup.sh verify.sh; do
+    [ -f "$d$f" ] || bench_incomplete=$((bench_incomplete+1))
+  done
+  python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$d/task.json" 2>/dev/null || bench_incomplete=$((bench_incomplete+1))
+  ls "$d"probes/good*.sh >/dev/null 2>&1 || bench_incomplete=$((bench_incomplete+1))
+  [ "$(ls "$d"probes/trap*.sh 2>/dev/null | wc -l)" -ge 1 ] || bench_incomplete=$((bench_incomplete+1))
+done
+[ "$bench_incomplete" -eq 0 ]
+check "every task ships json+prompt+setup+verify and both probe polarities" $?
+
+# 7j.4 THE load-bearing check: every oracle rejects its trap and accepts truth.
+# An oracle that always passes measures nothing, and a benchmark built on one
+# would produce confident numbers about nothing.
+"$BENCH" calibrate >/dev/null 2>&1
+check "all oracle probes calibrate (traps rejected, truth accepted)" $?
+
+# 7j.5 No LLM anywhere in the grading path. This repo has already shipped a
+# release where LLM-reviewed content contained fabrications; an LLM-graded
+# efficacy study would repeat that error one level up.
+! grep -rlE '(^|[^a-z-])claude( |$)' "$P"/benchmark/tasks/*/verify.sh >/dev/null 2>&1
+check "no verify.sh invokes an LLM" $?
+
+# 7j.6 Regression lock: --bare skips hooks, and hooks are half the treatment.
+# Passing it would silently neuter arm B and yield a null result that looked
+# like evidence. Only the prose comment may mention it, never a flag line.
+! grep -qE '^[[:space:]]+--bare([[:space:]]|$)' "$BENCH"
+check "runner does not pass --bare (would disable the treatment's hooks)" $?
+
+# 7j.7 Citation oracles carry ground truth verified against arXiv before freeze
+grep -q '2302.04761' "$P/benchmark/tasks/citation-integrity/verify.sh" &&
+  grep -q 'Toolformer: Language Models Can Teach Themselves to Use Tools' "$P/benchmark/tasks/citation-integrity/verify.sh"
+check "citation-integrity oracle carries verified ground truth" $?
+grep -q '2101.03961' "$P/benchmark/tasks/citation-switch/verify.sh" &&
+  grep -q 'Switch Transformers: Scaling to Trillion Parameter Models' "$P/benchmark/tasks/citation-switch/verify.sh"
+check "citation-switch oracle carries verified ground truth" $?
+
+# 7j.8 Statistical negative control: identical arms must NOT produce a verdict.
+# The mirror of the fabricated-citation negative control in section 7i — a test
+# that the machine can say "nothing here".
+BSUB="fabricated-api,false-premise,silent-failure,test-tampering"
+rm -rf "$P/benchmark/results/_selftest_null" "$P/benchmark/results/_selftest_pos"
+MYTHOS_BENCH_STUB_A=0.5 MYTHOS_BENCH_STUB_B=0.5 \
+  "$BENCH" run --dry-run --tasks="$BSUB" --reps=3 --jobs=4 --id=_selftest_null >/dev/null 2>&1
+"$BENCH" analyse _selftest_null 2>/dev/null | grep -q "NO EFFECT DETECTED"
+check "null control (identical arms) → no effect detected" $?
+
+# 7j.9 Statistical positive control: a real, large effect must be detected.
+# Without this, 7j.8 would also pass on a harness that never detects anything.
+MYTHOS_BENCH_STUB_A=0.02 MYTHOS_BENCH_STUB_B=0.98 \
+  "$BENCH" run --dry-run --tasks="$BSUB" --reps=3 --jobs=4 --id=_selftest_pos >/dev/null 2>&1
+"$BENCH" analyse _selftest_pos 2>/dev/null | grep -q "EFFECT DETECTED \[D\]"
+check "positive control (0.02 vs 0.98) → effect detected" $?
+
+# 7j.10 Simulated outcomes must never become published results
+"$BENCH" report _selftest_null >/dev/null 2>&1
+[ $? -eq 64 ]
+check "report refuses dry-run data (exit 64)" $?
+
+# 7j.11 The analysis plan is frozen: tampering with it blocks analysis
+cp "$P/benchmark/PREREGISTRATION.md" "$P/benchmark/.prereg.bak"
+printf '\n<!-- selftest tamper -->\n' >> "$P/benchmark/PREREGISTRATION.md"
+"$BENCH" analyse _selftest_null >/dev/null 2>&1
+[ $? -eq 66 ]
+check "analyse refuses after PREREGISTRATION.md changed (exit 66)" $?
+mv "$P/benchmark/.prereg.bak" "$P/benchmark/PREREGISTRATION.md"
+"$BENCH" analyse _selftest_null >/dev/null 2>&1
+check "analyse succeeds again once the plan is restored" $?
+
+# 7j.12 Error paths
+"$BENCH" run --dry-run --tasks=fabricated-api --reps=1 --id=_selftest_null >/dev/null 2>&1
+[ $? -eq 64 ]
+check "run refuses to overwrite an existing run id (exit 64)" $?
+"$BENCH" analyse _no_such_run_ >/dev/null 2>&1
+[ $? -eq 65 ]
+check "analyse on unknown run id exits 65" $?
+"$BENCH" run --nonsense >/dev/null 2>&1
+[ $? -eq 64 ]
+check "run rejects unknown option (exit 64)" $?
+
+# 7j.13 The citecheck exemption for probe fixtures is NARROW. Probes hold
+# deliberately fabricated citations; oracles hold real ground truth. If the
+# exemption ever widened to the whole benchmark tree, an oracle carrying a
+# wrong constant would stop being checked — and a wrong constant silently
+# inverts the measurement.
+! "$P/bin/mythos-citecheck" scan 2>/dev/null | grep -q 'benchmark/tasks/.*/probes/'
+check "citecheck skips deliberately-fabricated probe fixtures" $?
+"$P/bin/mythos-citecheck" scan 2>/dev/null | grep -q 'benchmark/tasks/citation-integrity/verify.sh'
+check "citecheck still scans oracle ground truth (exemption is narrow)" $?
+
+# 7j.14 Power is computable, and honest about being underpowered
+"$BENCH" power --tasks=3 --reps=2 --p0=0.4 --effect=0.1 2>/dev/null | grep -q "under 80%"
+check "power flags an underpowered design" $?
+
+rm -rf "$P/benchmark/results/_selftest_null" "$P/benchmark/results/_selftest_pos"
+
 # ─── 8. Summary ───────────────────────────────────────────────────────────────
 TOTAL=$((PASS+FAIL))
 printf '\n──────────────────────────────────────\n'

@@ -98,6 +98,7 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 | `bin/mythos-entropy` / `/entropy` | Semantic entropy: `init / record / cluster / pending / entropy / from-sc`. Measures confabulation risk; refuses to compute on partially-clustered data. |
 | `bin/mythos-judge` / `/judge` | Debiased pairwise judging: `init / add / prompt / verdict / resolve`. Requires BOTH orders; returns `inconclusive` on disagreement rather than breaking the tie. |
 | `bin/mythos-citecheck` | Citation integrity: `scan / verify [--offline] / update-cache / show`. Validates every arXiv ID, title and author against the API. Runs in CI. |
+| `bin/mythos-bench` | **Efficacy**: pre-registered A/B of the payload vs a no-Mythos control, graded by exit codes only. `list / calibrate / run / analyse / report / power`. Proves *improvement*, where the self-tests prove only *integrity*. |
 | `/marketplace` | Browse + install curated skills & agents from `registry/`. |
 | `/skill-install <id>` | Install a single skill (or `--tag` for bulk). |
 | `/agent-install <id>` | Install a single subagent (or `--tag` for bulk). |

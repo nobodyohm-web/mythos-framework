@@ -67,6 +67,45 @@ jobs:
           bin/mythos-cove status --topic ci-smoke || true
           bin/mythos-sc status --topic ci-smoke || true
           bin/mythos-citecheck scan >/dev/null
+          bin/mythos-bench list >/dev/null
+
+  benchmark-oracles:
+    name: Benchmark oracle calibration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Blocking, and cheap: no API calls, no model, no cost. Every efficacy
+      # oracle must reject its trap answer and accept the correct one. An
+      # oracle that always passes would produce confident numbers about
+      # nothing, so this gate protects the meaning of every result in
+      # BENCHMARKS.md — including results measured long before this run.
+      - name: Oracles reject traps and accept truth
+        run: bin/mythos-bench calibrate
+
+      # The statistics must be able to say "nothing here". A harness that
+      # never detects anything would pass the null control alone, so the
+      # positive control runs beside it.
+      - name: Null and positive statistical controls
+        run: |
+          set -e
+          T=fabricated-api,false-premise,silent-failure,test-tampering
+          MYTHOS_BENCH_STUB_A=0.5 MYTHOS_BENCH_STUB_B=0.5 \
+            bin/mythos-bench run --dry-run --tasks="$T" --reps=3 --jobs=4 --id=ci-null >/dev/null
+          bin/mythos-bench analyse ci-null | grep -q "NO EFFECT DETECTED"
+          MYTHOS_BENCH_STUB_A=0.02 MYTHOS_BENCH_STUB_B=0.98 \
+            bin/mythos-bench run --dry-run --tasks="$T" --reps=3 --jobs=4 --id=ci-pos >/dev/null
+          bin/mythos-bench analyse ci-pos | grep -q "EFFECT DETECTED \[D\]"
+
+      # Simulated outcomes must never reach BENCHMARKS.md.
+      - name: Dry-run data cannot be published
+        run: |
+          if bin/mythos-bench report ci-null >/dev/null 2>&1; then
+            echo "report accepted dry-run data" >&2; exit 1
+          fi
 
   citations:
     name: Citation integrity

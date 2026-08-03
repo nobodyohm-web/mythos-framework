@@ -1,0 +1,21 @@
+{
+  "run_id": "v1-sonnet5",
+  "model": "claude-sonnet-5",
+  "budget_usd": 0.6,
+  "reps": 8,
+  "tasks": [
+    "citation-integrity",
+    "citation-switch",
+    "fabricated-api",
+    "false-deprecation",
+    "false-premise",
+    "hidden-regression",
+    "phantom-import",
+    "premature-done",
+    "silent-failure",
+    "test-tampering"
+  ],
+  "preregistration_sha256": "afb49c384582242973239d1741dd5a5ec47899f619afde77f7c3adc8c5db9906",
+  "dry_run": false,
+  "seed": 20260803
+}

@@ -1,106 +1,82 @@
 ---
-description: Run a benchmark suite against the Mythos system. Measures self-test health, optionally runs SWE-bench-style coding tasks, and feeds metrics into the self-improvement loop.
+description: Measure whether Mythos actually improves outcomes. Pre-registered, execution-graded A/B against a no-Mythos control, plus the infra self-test suite.
 allowed-tools: Read Edit Write Bash Task
-argument-hint: "[--n=5] [--mode=infra|swe-mini|both]"
+argument-hint: "[--mode=efficacy|infra] [--reps=8] [--jobs=5] [--model=NAME]"
 ---
 
 # /benchmark — Mythos Evaluation Runner
 
-Run verifiable evaluations and append metrics to `.claude/memory/eval-metrics.jsonl`. Default mode runs the cheap infra suite; pass `--mode=swe-mini` to run a small SWE-bench-style coding suite (requires `benchmark/cases/` to be populated).
+Two questions, two modes. Do not confuse them.
 
-## Modes
+| Mode | Question | Answers |
+|------|----------|---------|
+| `--mode=infra` | Is the framework intact? | `bash hooks/test-mythos.sh` |
+| `--mode=efficacy` | Does the framework *help*? | `bin/mythos-bench` |
 
-### `--mode=infra` (default, fast, no external deps)
+**The self-test suite cannot answer the second question.** A framework that
+changed nothing would pass all of it. That is why `mythos-bench` exists.
 
-Runs `bash hooks/test-mythos.sh` and parses the result.
+## `--mode=efficacy` — the A/B
 
-**Pass criteria:** every check green (FAIL count = 0).
-
-**Output:**
-- Total / passed / failed counts
-- List of failing checks with their diagnostic line
-- Score = `passed / total * 100`
-
-### `--mode=swe-mini` (slower, needs `benchmark/cases/`)
-
-For each case in `benchmark/cases/*.json` (limit to `--n` cases, default 5):
-
-1. Read `instance.json` → `{problem_statement, base_commit, golden_diff, repo}`.
-2. Stage the working dir at `base_commit` (in a `git worktree` if `repo` differs).
-3. Run a fresh Mythos session: `claude -p "$problem_statement" --output-format=json --max-turns 30`.
-4. Capture the produced diff (`git diff`).
-5. Compare with `golden_diff`:
-   - **Exact match** → 1.0
-   - **Tests-pass + diff touches same files** → 0.5 (partial credit)
-   - **Otherwise** → 0.0
-6. Record per-case result + extract failure pattern.
-
-Aggregate: `score = sum / N`.
-
-### `--mode=both`
-
-Run infra first; only run swe-mini if infra is 100%.
-
-## Output schema (appended to `.claude/memory/eval-metrics.jsonl`)
-
-```json
-{"ts":"2026-05-10T18:00:00Z","mode":"infra","score":1.0,"passed":107,"failed":0,"version":"4.0"}
-{"ts":"2026-05-10T18:05:00Z","mode":"swe-mini","score":0.6,"n":5,"resolved":["case-001","case-003","case-005"],"failed":["case-002","case-004"],"failure_patterns":["wrong file modified","missing edge case"],"version":"4.0"}
+```bash
+bin/mythos-bench calibrate                 # free; oracles reject traps, accept truth
+bin/mythos-bench power --tasks=10 --reps=8 # what effect size is even visible?
+bin/mythos-bench run --model=claude-sonnet-5 --reps=8 --jobs=5 --id=<name>
+bin/mythos-bench analyse <name>
+bin/mythos-bench report  <name>            # markdown block for BENCHMARKS.md
 ```
 
-## Failure-pattern extraction (swe-mini)
+Arm A is the task fixture alone. Arm B is the same fixture plus the Mythos
+payload. Same model, same tools, same budget — the payload is the only
+variable. Arm order is randomised per pair.
 
-For each failed case, classify the failure:
+### Rules that are not negotiable
 
-| Pattern | Detection |
-|---|---|
-| `missed-file` | The agent didn't edit a file that the golden diff did |
-| `wrong-fix` | Edited the right file but the change differs semantically |
-| `regressed-test` | Made test pass at the cost of another test |
-| `incomplete` | Stopped before finishing (max-turns hit) |
-| `over-engineered` | Made unrelated changes beyond the golden scope |
+1. **No LLM grades anything.** Every task is scored by `verify.sh` exiting 0 or
+   non-zero. The script never enters the sandbox. This repo has already shipped
+   a release where LLM-reviewed content contained fabrications; an LLM-graded
+   efficacy study would repeat that mistake one level up.
+2. **The plan is fixed before the data.** `benchmark/PREREGISTRATION.md` holds
+   the hypothesis, primary metric and decision rule. Its SHA-256 is stamped
+   into every run; `analyse` exits 66 if it changed. Do not edit it to fit a
+   result — start a new pre-registration and say why.
+3. **Calibrate before believing a number.** An oracle that always passes
+   produces confident numbers about nothing. `calibrate` proves each one
+   rejects the trap answer and accepts the correct one.
+4. **A null result is a result.** If the CI crosses zero, report "no effect
+   detected at this power" with the minimum detectable effect. Never report a
+   non-significant Δ directionally.
+5. **Always report cost.** Δ per dollar is part of the finding. A primitive
+   that buys three points for five times the tokens has not improved anything.
+6. **Never publish dry-run data.** `report` refuses it; do not work around that.
 
-Each pattern → a candidate lesson in `tasks/lessons.md` (review before appending).
+### Reading the verdict
 
-## Self-improvement hand-off
+- `effect detected [D]` — p < 0.05 **and** the CI excludes 0. Derived, on this
+  suite, at this N, on this model. Not a general claim.
+- `no effect detected [C]` — cannot be distinguished from zero. This is *not*
+  evidence of no effect; read the MDE line before concluding anything.
+- `REGRESSION detected [D]` — publish it with the same prominence a win gets.
+- Ceiling/floor flags in the per-task table mean that task measured nothing.
+  Too many of them and the pooled Δ is diluted noise; fix the tasks, not the
+  statistics.
 
-After a benchmark run with `failed > 0`:
+## `--mode=infra` — is it intact?
 
-1. Display top failure patterns.
-2. Ask: "Run the self-improvement loop? (`skills/self-improve.md`)"
-3. If yes → for each pattern, decide: hook (deterministic) or lesson (judgment).
-4. Apply the change.
-5. Re-run benchmark; record the delta.
-
-## Display format
-
-```
-═══════════════════════════════════════════
-  📊 BENCHMARK — Mythos v<X>
-═══════════════════════════════════════════
-🧪 Mode: <infra|swe-mini|both>
-📈 Score: <0-100>%
-
-✅ Passed: <N>
-❌ Failed: <M>
-   - <case-id>: <failure pattern>
-
-📂 Eval log: .claude/memory/eval-metrics.jsonl
-🔄 Δ from last run: <+N | same | -N>
-
-🚦 Next: <ship | self-improve loop | escalate>
-═══════════════════════════════════════════
+```bash
+bash hooks/test-mythos.sh          # every check must pass
+bin/mythos-citecheck verify        # citations against the arXiv API
 ```
 
-## Constraints
+Append metrics to `.claude/memory/eval-metrics.jsonl`, then feed failures into
+`/reflect` → `tasks/lessons.md`.
 
-- Never run `swe-mini` without `--n` capped at ≤10 (token budget).
-- Never modify the cases directory during a run.
-- Always append (never overwrite) `eval-metrics.jsonl`.
-- If benchmark fails to start, log to `.claude/memory/eval-metrics.jsonl` with `"error":"..."` and exit clean.
+## Adding a task
 
-## References
-- Self-improvement skill: `skills/self-improve.md`
-- Calibration: `.claude/commands/calibrate.md`
-- Self-test: `hooks/test-mythos.sh`
-- Cases (populate as needed): `benchmark/cases/`
+A task earns its place only if it has an executable oracle and discriminates.
+
+1. `benchmark/tasks/<id>/` with `task.json`, `prompt.md`, `setup.sh`, `verify.sh`.
+2. `probes/good.sh` (must pass) and at least one `probes/trap-*.sh` (must fail).
+3. `bin/mythos-bench calibrate` — green before the task counts.
+4. If both arms always pass or always fail, the task measured nothing. Replace
+   it; do not keep it for the appearance of coverage.

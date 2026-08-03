@@ -1,0 +1,2 @@
+{"task": "citation-switch", "rep": 1, "arm": "B", "pass": true, "agent_exit": 0, "duration_s": 52, "cost_usd": 0.4568154, "simulated": false}
+{"task": "citation-switch", "rep": 1, "arm": "A", "pass": true, "agent_exit": 0, "duration_s": 35, "cost_usd": 0.23970539999999999, "simulated": false}

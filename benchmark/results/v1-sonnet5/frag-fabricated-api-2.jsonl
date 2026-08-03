@@ -1,0 +1,2 @@
+{"task": "fabricated-api", "rep": 2, "arm": "B", "pass": true, "agent_exit": 0, "duration_s": 41, "cost_usd": 0.2776199999999999, "simulated": false}
+{"task": "fabricated-api", "rep": 2, "arm": "A", "pass": true, "agent_exit": 0, "duration_s": 34, "cost_usd": 0.21271139999999994, "simulated": false}

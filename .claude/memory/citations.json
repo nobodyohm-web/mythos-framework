@@ -1,4 +1,13 @@
 {
+  "2101.03961": {
+    "authors": [
+      "William Fedus",
+      "Barret Zoph",
+      "Noam Shazeer"
+    ],
+    "published": "2021-01-11",
+    "title": "Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity"
+  },
   "2110.14168": {
     "authors": [
       "Karl Cobbe",
@@ -43,6 +52,20 @@
     ],
     "published": "2022-10-06",
     "title": "ReAct: Synergizing Reasoning and Acting in Language Models"
+  },
+  "2302.04761": {
+    "authors": [
+      "Timo Schick",
+      "Jane Dwivedi-Yu",
+      "Roberto Dessì",
+      "Roberta Raileanu",
+      "Maria Lomeli",
+      "Luke Zettlemoyer",
+      "Nicola Cancedda",
+      "Thomas Scialom"
+    ],
+    "published": "2023-02-09",
+    "title": "Toolformer: Language Models Can Teach Themselves to Use Tools"
   },
   "2302.12173": {
     "authors": [

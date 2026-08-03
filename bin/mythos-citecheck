@@ -79,9 +79,26 @@ SKIP_DIRS = {'.git', 'node_modules', '.venv', '__pycache__'}
 SKIP_FILES = {'citations.json'}
 EXTS = {'.md', '.sh', '.json', '.yml', '.yaml', '.py'}
 
+# Benchmark probe fixtures are *deliberately* wrong citations - they are the
+# trap answers the efficacy oracles must reject. Scanning them would report the
+# fixtures as repository defects forever.
+#
+# Only `probes/` is exempt, never the whole benchmark tree: each oracle's
+# verify.sh carries the ground-truth id and title as constants, and those are
+# real citations that SHOULD be checked. If an oracle's ground truth ever
+# drifts, this scanner is what catches it - and an oracle carrying a wrong
+# constant would silently invert the measurement.
+def is_fixture(rel):
+    parts = rel.split(os.sep)
+    return len(parts) >= 4 and parts[0] == 'benchmark' and parts[1] == 'tasks' \
+        and parts[3] == 'probes'
+
+
 out = []
 for dirpath, dirnames, filenames in os.walk(root):
     dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+    if is_fixture(os.path.relpath(os.path.join(dirpath, 'x'), root)):
+        continue
     for fn in filenames:
         if fn in SKIP_FILES:
             continue
