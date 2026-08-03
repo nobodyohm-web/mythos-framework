@@ -4,14 +4,14 @@
 
 [![CI](https://github.com/nobodyohm-web/mythos-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/nobodyohm-web/mythos-framework/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-274%2F274-brightgreen.svg)](BENCHMARKS.md)
+[![Tests](https://img.shields.io/badge/tests-379%2F379-brightgreen.svg)](BENCHMARKS.md)
 [![Claude Code](https://img.shields.io/badge/claude-code-orange.svg)](https://docs.anthropic.com/claude/docs/claude-code)
 [![Papers](https://img.shields.io/badge/primitives-paper--backed-purple.svg)](PAPERS.md)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-yellow.svg)](https://www.conventionalcommits.org/)
 
-Every reasoning primitive cites a paper. Every claim has a test. Hallucinations and prompt injections are caught at the shell layer, **before they reach your model.** Confidence is tagged on every output (E/D/C/S). Cross-agent state lives on disk, not in fragile context.
+Every reasoning primitive cites a paper — and **the citations are verified against the arXiv API in CI**, because "we cite papers" is worthless as a claim if nothing checks it. Every claim has a test. Hallucinations and prompt injections are caught at the shell layer, **before they reach your model.** Confidence is *measured* (semantic entropy), not self-declared. Cross-agent state lives on disk, not in fragile context.
 
-**274/274 self-tests pass.** 18 native CLIs. 9 subagents. 20 skills. 20 hooks. Zero auto-merge.
+**379/379 self-tests pass.** 23 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 21 papers verified against arXiv. Zero auto-merge.
 
 ---
 
@@ -25,7 +25,10 @@ The dominant Claude Code ecosystem solves none of those problems — it competes
 
 | Dimension | VoltAgent / alirezarezvani / etc. | **Mythos** |
 |-----------|-----------------------------------|------------|
-| Catalog size | 100s–1000s of skills | **20** (each load-bearing, each cited) |
+| Catalog size | 100s–1000s of skills | **24** (each load-bearing, each cited) |
+| Citation integrity | citations are decoration | **`bin/mythos-citecheck`** verifies every arXiv ID, title and author against the live API — in CI |
+| Confidence | self-declared, or absent | **measured** via semantic entropy (Nature 630:625-630) |
+| Judge bias | unaddressed | dual-order + anonymised authorship — **`bin/mythos-judge`** (position, self-preference, verbosity) |
 | Hallucination defense | none | **`hooks/hallucination-guard.sh`** scans every Bash command |
 | Prompt-injection defense | none | **`hooks/prompt-injection-guard.sh`** on every Read/WebFetch |
 | Loop detection | none | **`hooks/agent-guard.sh`** — 20-entry ring buffer, threshold tunable |
@@ -33,10 +36,14 @@ The dominant Claude Code ecosystem solves none of those problems — it competes
 | Cross-agent state | string handoffs | **Blackboard** CLI, tier-tagged, durable JSONL |
 | Confidence calibration | vibes | **E/D/C/S epistemic tier system** + `/calibrate` loop |
 | Spec-driven workflow | none | `specs/{id}-{slug}/{spec,plan,tasks,review}.md` mandatory for non-trivial tasks |
-| Reproducible test suite | none | **`hooks/test-mythos.sh` — 274/274** |
+| Reproducible test suite | none | **`hooks/test-mythos.sh` — 379/379**, incl. negative controls |
 | Supply-chain trust | curl-and-hope | HEAD-probe + SHA-256 pin + atomic write |
 
 Mythos will never have 1000 skills. That's the wrong axis.
+
+### The claim we hold ourselves to
+
+Running `bin/mythos-citecheck` against this repo **found real defects in it**: two fabricated paper titles in `PAPERS.md` (real arXiv IDs wearing invented titles — the failure mode that survives human review because it *reads* rigorous) and one mis-attribution of Tree-of-Thoughts to a 2026 survey instead of Yao et al. All three are fixed, and the checker now runs in CI with a negative control so it cannot silently stop working. A framework that claims rigour should be the first thing it audits.
 
 ---
 
@@ -128,9 +135,16 @@ Every reasoning module in Mythos cites its source. **No "AI-native magic" claims
 | Self-Consistency | arXiv:2203.11171 (Wang et al., 2022) | `bin/mythos-sc` + `/sc` |
 | Tree-of-Thoughts | arXiv:2305.10601 (Yao et al., 2023) | `bin/mythos-tot` |
 | Generator-Verifier-Updater | arXiv:2512.02731 (Chojecki, 2025) | `bin/mythos-gvu` |
-| Tool-hallucination defense | arXiv:2601.12560 (2026) | `hooks/hallucination-guard.sh` |
+| Reflexion (episodic memory) | arXiv:2303.11366 (Shinn et al., 2023) | `bin/mythos-reflexion` + `/reflexion` |
+| Adaptive Best-of-N | arXiv:2408.03314 (Snell et al., 2024) | `bin/mythos-bestofn` + `/bestofn` |
+| **Semantic entropy** (measured confidence) | **Nature 630:625-630** (Farquhar et al., 2024) | `bin/mythos-entropy` + `/entropy` |
+| **Judge debiasing** (position, verbosity) | arXiv:2306.05685 (Zheng et al., 2023) | `bin/mythos-judge` + `/judge` |
+| **Judge debiasing** (self-preference) | arXiv:2404.13076 (Panickssery et al., 2024) | `bin/mythos-judge`, `bin/mythos-gvu` |
+| Tool-hallucination defense | arXiv:2601.12560 (Arunkumar et al., 2026) | `hooks/hallucination-guard.sh` |
 | Indirect prompt injection | arXiv:2302.12173 (Greshake et al.) | `hooks/prompt-injection-guard.sh` |
 | Blackboard / cross-agent state | InfiAgent + Engelmore & Morgan, 1988 | `bin/mythos-blackboard` |
+
+Those citations aren't a reading list — `bin/mythos-citecheck verify` re-derives every one of them from the arXiv API and fails the build on a mismatch.
 
 → Full provenance + what we DON'T cite in [`PAPERS.md`](PAPERS.md).
 
@@ -153,13 +167,13 @@ CODE_OF_CONDUCT.md    incl. evidence-fabrication clause
 
 .claude/
 ├── settings.json     hook wiring, MCP servers, permissions
-├── commands/         26 slash commands (/mythosrun, /critique, /team, /cove, /sc…)
+├── commands/         30 slash commands (/mythosrun, /critique, /team, /cove, /sc…)
 ├── agents/           9 subagents (planner, reviewer, security-auditor…)
 └── state/            durable runtime state (blackboard, cove, sc, tot, gvu, fleet)
 
-bin/                  18 native CLIs (2,754 LOC)
-hooks/                20 deterministic shell hooks (2,263 LOC)
-skills/               20 loaded-on-demand knowledge files (1,629 LOC)
+bin/                  23 native CLIs (4,232 LOC)
+hooks/                20 deterministic shell hooks (2,737 LOC)
+skills/               24 loaded-on-demand knowledge files (2,019 LOC)
 registry/             marketplace catalog (HEAD-probed, SHA-256 pinned)
 specs/                spec-driven dev artifacts
 tasks/                lessons.md, confidence-log.md, session-journal.md
@@ -169,14 +183,19 @@ tasks/                lessons.md, confidence-log.md, session-journal.md
 
 ---
 
-## The 18 native CLIs
+## The 23 native CLIs
 
 | CLI | Purpose |
 |-----|---------|
 | `bin/mythos-cove` | Chain-of-Verification state machine (`draft / plan / answer / revise`) |
 | `bin/mythos-sc` | Self-Consistency: sample N paths, majority-vote |
-| `bin/mythos-tot` | Tree-of-Thoughts state (`init / expand / score / best / show`) |
-| `bin/mythos-gvu` | Generator-Verifier-Updater triad orchestrator |
+| `bin/mythos-tot` | Tree-of-Thoughts state + **MCTS mode** (`select` by UCT, `backprop` reward to root) |
+| `bin/mythos-gvu` | Generator-Verifier-Updater triad + generator/verifier decorrelation check |
+| `bin/mythos-reflexion` | Cross-attempt episodic memory (`record / recall / list / clear`) |
+| `bin/mythos-bestofn` | Adaptive Best-of-N: difficulty-routed test-time compute |
+| `bin/mythos-entropy` | **Semantic entropy** — measure confabulation risk instead of declaring confidence |
+| `bin/mythos-judge` | **Debiased pairwise judging** — dual-order, anonymised authorship |
+| `bin/mythos-citecheck` | **Citation integrity** — verify every arXiv ID/title/author against the API |
 | `bin/mythos-blackboard` | Durable cross-agent state — JSONL, tier-tagged |
 | `bin/mythos-research` | Token-dense web research (`-q "topic" --fetch`) |
 | `bin/mythos-reflect` | Reflection bundle (diff + plan + static) for the Judge |
@@ -249,7 +268,9 @@ Workers can route through [`claude-code-router`](https://github.com/musistudio/c
 
 ## Quick reference — slash commands
 
-**Reasoning:** `/cove`, `/sc`, `/critique`, `/research`, `/specify`
+**Reasoning:** `/cove`, `/sc`, `/critique`, `/research`, `/specify`, `/reflexion`, `/bestofn`
+
+**Epistemics:** `/entropy` (measure confabulation risk), `/judge` (debiased pairwise verdict)
 
 **Multi-agent:** `/mythosrun`, `/team`, `/swarm`, `/fleet`
 
@@ -267,7 +288,7 @@ A single command proves the framework is intact:
 
 ```bash
 bash hooks/test-mythos.sh
-# → ✓ ALL CLEAR — 274/274 checks passed
+# → ✓ ALL CLEAR — 379/379 checks passed
 ```
 
 The CI runs this on every push on both Ubuntu and macOS. See [`BENCHMARKS.md`](BENCHMARKS.md) for what's measured (and what we deliberately don't claim).
@@ -287,7 +308,7 @@ The CI runs this on every push on both Ubuntu and macOS. See [`BENCHMARKS.md`](B
 
 ## FAQ
 
-**Why only 20 skills when other catalogs have 1000+?**
+**Why only 24 skills when other catalogs have 1000+?**
 Because each skill in Mythos has to earn its place. Skills are not features — they're *load-bearing knowledge*. A skill that doesn't have a clear failure mode it prevents, doesn't get in. See `CONTRIBUTING.md` § "No catalog-padding".
 
 **Is this a replacement for Claude Code?**

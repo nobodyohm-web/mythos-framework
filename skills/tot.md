@@ -1,8 +1,27 @@
 # Skill: Tree-of-Thoughts (ToT)
 
-**Source:** arXiv:2601.12560v1 (Jan 2026), §"cognitive architecture dimension". `[E]`
+**Primary source:** Yao et al., *"Tree of Thoughts: Deliberate Problem Solving with Large Language Models"*, arXiv:2305.10601 (2023). `[E]`
+**Secondary (why it belongs in an agent framework):** arXiv:2601.12560v1 (Jan 2026), §cognitive-architecture-dimension. `[E]`
 
 > "Early systems relied on linear planning loops such as ReAct. To deal with more complex problems, recent work has adopted hierarchical structures that use tree search methods, for example Tree of Thoughts, and recursive decomposition as in ReAcTree."
+
+## MCTS mode (v6.2) — guided search, not just a scored fan-out
+
+Plain ToT expands a fixed breadth and scores what it produced. That spends the same compute on a doomed branch as on a promising one. MCTS mode adds the missing feedback loop:
+
+```bash
+bin/mythos-tot select   <task> [--c=1.414]   # walk root→leaf by UCT
+bin/mythos-tot backprop <task> <id> <0-100>  # push the rollout reward to the root
+bin/mythos-tot best     <task> --robust      # most-visited child
+```
+
+**UCT** (Kocsis & Szepesvári, 2006) picks the child maximising `mean_value + c·sqrt(ln(parent_visits)/visits)`. Unvisited children sort first, so every sibling is tried once before the tree deepens — no branch is written off unexamined. Raise `c` to explore, lower it to exploit.
+
+**Answer with `--robust`, not the best mean.** The standard MCTS answer criterion is the *most-visited* root child, not the highest-scoring one: a high mean off a single lucky rollout is noise, while visit count is what the search actually committed compute to. `best` without the flag keeps the old score-based behaviour.
+
+**The loop:** `select` → expand that node → roll it out → `backprop` the reward → repeat. Mythos does the bookkeeping; **you** supply the reward, exactly as you already supply scores. Applying MCTS to LLM reasoning follows Zhang et al. (ReST-MCTS*, arXiv:2406.03816) and Gao et al. (arXiv:2410.01707).
+
+**When MCTS earns its cost:** the branching factor is real (≥3 live options), rollouts are cheap relative to committing to a branch, and rewards are comparable across branches. With 2 options and an expensive rollout, use `/judge` instead — it is a pairwise comparison, not a search.
 
 ## When to use
 

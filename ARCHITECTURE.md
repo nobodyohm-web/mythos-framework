@@ -41,9 +41,10 @@ This document explains how Mythos is structured, why each layer exists, and how 
               ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  L5 — NATIVE CLIs (bin/mythos-*)                                │
-│  18 deterministic CLIs that hold state on disk:                 │
-│  blackboard, gvu, tot, cove, sc, research, reflect, budget,     │
-│  tokens, fleet, calibrate, observe, route, detect, ...          │
+│  23 deterministic CLIs that hold state on disk:                 │
+│  blackboard, gvu, tot, cove, sc, reflexion, bestofn, entropy,   │
+│  judge, citecheck, research, reflect, budget, tokens, fleet,    │
+│  calibrate, observe, route, detect, ...                         │
 └─────────────────────────────────────────────────────────────────┘
               │
               ▼
@@ -115,6 +116,9 @@ Mythos is "communicate through files, not shared context":
 | `.claude/state/tot/*.json` | Tree-of-Thoughts node states. | `bin/mythos-tot` |
 | `.claude/state/gvu/*.json` | Generator-Verifier-Updater triads. | `bin/mythos-gvu` |
 | `.claude/state/fleet/*.json` | Worker registries + budgets. | `bin/mythos-fleet` |
+| `.claude/state/entropy/*.json` | Semantic-entropy runs: samples, meaning clusters, measured tier. | `bin/mythos-entropy` |
+| `.claude/state/judge/*.json` | Pairwise judging: candidates, authorship, both order verdicts. | `bin/mythos-judge` |
+| `.claude/memory/citations.json` | Verified arXiv ground truth (title + authors). Committed so CI checks offline. | `bin/mythos-citecheck` |
 | `specs/{id}-{slug}/{spec,plan,tasks,review}.md` | Spec-driven dev artifacts. | `/specify`, `/mythosrun` |
 
 ## Why "everything on disk"?
@@ -129,7 +133,7 @@ Both are solved by writing structured artifacts to disk and reading them from a 
 
 | Principle | Where it lives |
 |-----------|---------------|
-| Separate the judge from the builder | `/critique`, `reviewer` subagent, `bin/mythos-gvu` |
+| Separate the judge from the builder | `/critique`, `reviewer` subagent, `bin/mythos-gvu` (decorrelation check), `bin/mythos-judge` (position + self-preference bias) |
 | Define success before writing code | `specs/{slug}/spec.md`, constitution.md |
 | Communicate through files, not shared context | `bin/mythos-blackboard`, `tasks/*.md`, all `.claude/state/` |
 | Calibrate your evaluator relentlessly | `/calibrate`, `bin/mythos-calibrate`, `confidence-log.md` |

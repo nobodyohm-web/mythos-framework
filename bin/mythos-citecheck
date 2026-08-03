@@ -1,0 +1,339 @@
+#!/usr/bin/env bash
+# mythos-citecheck — verify every arXiv citation in the repo against ground truth.
+#
+# Mythos claims "every reasoning primitive cites a paper". That claim is only
+# worth something if it is machine-checkable. This CLI makes it so: it extracts
+# every `arXiv:NNNN.NNNNN` occurrence in the repo, pairs it with the title and
+# author asserted next to it, and compares both against the arXiv API.
+#
+# Failure modes caught:
+#   unknown-id       — the arXiv ID does not resolve to a paper
+#   title-mismatch   — a title is asserted that is not this paper's title
+#   author-mismatch  — an author is asserted who is not on this paper
+#
+# The middle one is the dangerous one: a real ID wearing a fabricated title
+# reads as rigorous and survives human review. Only an API check catches it.
+#
+# Subcommands:
+#   scan                        # list every citation site found (file:line)
+#   verify [--offline] [--json] # check all citations; exit 1 on any mismatch
+#   update-cache                # refresh ground truth from the arXiv API
+#   show <arxiv-id>             # print ground truth for one ID
+#
+# Flags:
+#   --offline   use only .claude/memory/citations.json (no network; CI default)
+#   --json      machine-readable report on stdout
+#
+# Ground-truth cache: .claude/memory/citations.json — commit it so CI runs
+# offline and deterministically. Refresh with `update-cache` when adding a paper.
+#
+# Exit: 0 all citations verified · 1 mismatch found · 3 missing dependency
+#       64 usage error · 65 cache missing in --offline mode
+set -uo pipefail
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$PROJECT_DIR/hooks/_lib.sh"
+
+CACHE="$PROJECT_DIR/.claude/memory/citations.json"
+API="https://export.arxiv.org/api/query"
+
+usage() { sed -n '2,30p' "$0" >&2; exit 64; }
+print_help() { sed -n '2,30p' "$0"; }
+
+mythos_has python3 || { echo "❌ python3 required" >&2; exit 3; }
+
+# Emit every (id, file, line, claimed_title, claimed_author) tuple as JSON.
+# Scanning is pure text work, so it never needs the network.
+extract_citations() {
+  python3 - "$PROJECT_DIR" <<'PY'
+import json, os, re, sys
+
+root = sys.argv[1]
+ID_RE = re.compile(r'arXiv:(\d{4}\.\d{4,5})', re.I)
+# Titles appear as "..." or *"..."* or “...”; authors as `Surname et al.` or
+# `(Surname, 2025)`. We only look LEFT of the ID back to the previous ID, so a
+# line citing two papers attributes each claim to the right one.
+QUOTED_RE = re.compile(u'["“‘]([^"“”‘’]{8,200})["”’]')
+AUTHOR_RE = re.compile(r'\b([A-Z][a-zA-ZÀ-ſ-]{2,})\s+et\s+al\b')
+
+def claimed_title(segment):
+    """Pick the quoted span that asserts *this paper's title*.
+
+    Two things wear quotes next to a citation and are NOT title claims:
+      - section refs:  arXiv:2601.12560 §"open challenges"
+      - term-of-art:   the "tool-hallucination" failure mode
+    A section ref is flagged by a preceding §; a term-of-art is short. Every
+    real title in the corpus is >= 4 words, so that is the discriminator.
+    Last match wins: it sits closest to the ID.
+    """
+    found = None
+    for m in QUOTED_RE.finditer(segment):
+        before = segment[:m.start()].rstrip()
+        if before.endswith(u'§'):          # § — a section, not a title
+            continue
+        if len(m.group(1).split()) < 4:         # term of art, not a title
+            continue
+        found = m.group(1)
+    return found
+
+SKIP_DIRS = {'.git', 'node_modules', '.venv', '__pycache__'}
+SKIP_FILES = {'citations.json'}
+EXTS = {'.md', '.sh', '.json', '.yml', '.yaml', '.py'}
+
+out = []
+for dirpath, dirnames, filenames in os.walk(root):
+    dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+    for fn in filenames:
+        if fn in SKIP_FILES:
+            continue
+        path = os.path.join(dirpath, fn)
+        ext = os.path.splitext(fn)[1]
+        # bin/mythos-* CLIs have no extension but do carry citations.
+        if ext not in EXTS and not fn.startswith('mythos-'):
+            continue
+        try:
+            with open(path, encoding='utf-8', errors='replace') as fh:
+                lines = fh.readlines()
+        except OSError:
+            continue
+        rel = os.path.relpath(path, root)
+        for lineno, line in enumerate(lines, 1):
+            hits = list(ID_RE.finditer(line))
+            if not hits:
+                continue
+            for i, m in enumerate(hits):
+                # Window = from the end of the previous ID to this one, plus a
+                # short tail (some styles put the title after the ID).
+                start = hits[i - 1].end() if i else 0
+                left = line[start:m.start()]
+                tail = line[m.end(): hits[i + 1].start() if i + 1 < len(hits) else len(line)]
+                window = left + ' ' + tail
+                title = claimed_title(left) or claimed_title(tail)
+                authors = AUTHOR_RE.findall(left) or AUTHOR_RE.findall(window)
+                out.append({
+                    'id': m.group(1),
+                    'file': rel,
+                    'line': lineno,
+                    'claimed_title': title.strip() if title else None,
+                    'claimed_author': authors[-1].strip() if authors else None,
+                })
+json.dump(out, sys.stdout)
+PY
+}
+
+fetch_truth() {
+  # $1 = comma-separated IDs. Prints {id: {title, authors, published}} JSON.
+  local ids="$1" xml
+  mythos_has curl || { echo "❌ curl required for network mode" >&2; exit 3; }
+  xml="$(mktemp)"
+  curl -sS --max-time 45 "${API}?id_list=${ids}&max_results=100" -o "$xml" 2>/dev/null || {
+    rm -f "$xml"; echo "❌ arXiv API unreachable — retry, or use --offline" >&2; exit 3; }
+  # Data goes through a file, not a pipe: stdin is reserved for the heredoc.
+  python3 - "$xml" <<'PY'
+import json, re, sys, xml.etree.ElementTree as ET
+ns = {'a': 'http://www.w3.org/2005/Atom'}
+raw = open(sys.argv[1], encoding='utf-8').read()
+try:
+    root = ET.fromstring(raw)
+except ET.ParseError:
+    print("❌ arXiv returned malformed XML", file=sys.stderr)
+    sys.exit(3)
+truth = {}
+for e in root.findall('a:entry', ns):
+    idu = e.find('a:id', ns)
+    if idu is None:
+        continue
+    m = re.search(r'abs/(\d{4}\.\d{4,5})', idu.text or '')
+    if not m:
+        continue
+    title = ' '.join((e.find('a:title', ns).text or '').split())
+    authors = [a.find('a:name', ns).text for a in e.findall('a:author', ns)]
+    pub = (e.find('a:published', ns).text or '')[:10]
+    truth[m.group(1)] = {'title': title, 'authors': authors, 'published': pub}
+json.dump(truth, sys.stdout, indent=2, sort_keys=True, ensure_ascii=False)
+PY
+  local rc=$?
+  rm -f "$xml"
+  return $rc
+}
+
+# Compare citations against ground truth. Both inputs arrive as file paths:
+# stdin belongs to the heredoc carrying the Python program.
+run_verify() {
+  local truth_file="$1" json_out="$2" cites_file="$3"
+  python3 - "$truth_file" "$json_out" "$cites_file" <<'PY'
+import json, re, sys
+
+truth = json.load(open(sys.argv[1], encoding='utf-8'))
+as_json = sys.argv[2] == '1'
+cites = json.load(open(sys.argv[3], encoding='utf-8'))
+
+STOP = {'a','an','the','of','for','and','or','in','on','to','with','via','using',
+        'is','are','can','be','more','than','through','from','at','by','it','its'}
+
+def toks(s):
+    s = re.sub(r'[^a-z0-9 ]', ' ', s.lower())
+    return {w for w in s.split() if w and w not in STOP}
+
+def overlap(a, b):
+    """Szymkiewicz-Simpson. Tolerates honestly-abbreviated titles
+    (subset scores 1.0) while scoring an unrelated title near 0."""
+    ta, tb = toks(a), toks(b)
+    if not ta or not tb:
+        return 0.0
+    return len(ta & tb) / min(len(ta), len(tb))
+
+TITLE_THRESHOLD = 0.65
+problems, checked = [], 0
+
+for c in cites:
+    cid = c['id']
+    site = f"{c['file']}:{c['line']}"
+    t = truth.get(cid)
+    if not t:
+        problems.append({'kind': 'unknown-id', 'id': cid, 'site': site,
+                         'detail': 'no arXiv record (or absent from cache)'})
+        continue
+    if c['claimed_title']:
+        checked += 1
+        score = overlap(c['claimed_title'], t['title'])
+        if score < TITLE_THRESHOLD:
+            problems.append({
+                'kind': 'title-mismatch', 'id': cid, 'site': site,
+                'claimed': c['claimed_title'], 'actual': t['title'],
+                'score': round(score, 2)})
+    if c['claimed_author']:
+        checked += 1
+        # Match against ANY name token, not just the last one. "Surname last"
+        # is not universal: arXiv lists e.g. "Arunkumar V", where the trailing
+        # token is a patronymic initial, so a last-token rule would reject the
+        # correct citation "Arunkumar et al." Single-letter tokens are dropped
+        # so an initial can never satisfy the check on its own.
+        name_tokens = {
+            tok.lower().strip('.,')
+            for author in t['authors']
+            for tok in author.split()
+            if len(tok.strip('.,')) > 1
+        }
+        if c['claimed_author'].lower() not in name_tokens:
+            problems.append({
+                'kind': 'author-mismatch', 'id': cid, 'site': site,
+                'claimed': c['claimed_author'],
+                'actual': ', '.join(t['authors'][:3]) + ('…' if len(t['authors']) > 3 else '')})
+
+report = {'citation_sites': len(cites),
+          'unique_ids': len(sorted({c['id'] for c in cites})),
+          'assertions_checked': checked,
+          'problems': problems,
+          'ok': not problems}
+
+if as_json:
+    json.dump(report, sys.stdout, indent=2, ensure_ascii=False)
+    print()
+else:
+    print(f"── citation check ──")
+    print(f"  sites scanned:      {report['citation_sites']}")
+    print(f"  unique arXiv IDs:   {report['unique_ids']}")
+    print(f"  assertions checked: {checked}  (titles + authors)")
+    if not problems:
+        print("\n\033[32m✓ every citation verified against arXiv\033[0m")
+    else:
+        print(f"\n\033[31m✗ {len(problems)} problem(s)\033[0m\n")
+        for p in problems:
+            print(f"  [{p['kind']}] {p['id']}  {p['site']}")
+            if p['kind'] == 'title-mismatch':
+                print(f"      claimed: \"{p['claimed']}\"")
+                print(f"      actual:  \"{p['actual']}\"   (overlap {p['score']})")
+            elif p['kind'] == 'author-mismatch':
+                print(f"      claimed: {p['claimed']} et al.")
+                print(f"      actual:  {p['actual']}")
+            else:
+                print(f"      {p['detail']}")
+            print()
+sys.exit(1 if problems else 0)
+PY
+}
+
+cmd="${1:-}"; shift || true
+OFFLINE=0; JSON=0
+for a in "$@"; do
+  case "$a" in
+    --offline) OFFLINE=1 ;;
+    --json)    JSON=1 ;;
+  esac
+done
+
+case "$cmd" in
+  scan)
+    extract_citations | python3 -c '
+import json,sys
+for c in json.load(sys.stdin):
+    t = c["claimed_title"] or "-"
+    a = c["claimed_author"] or "-"
+    print(f"{c[\"id\"]}  {c[\"file\"]}:{c[\"line\"]}\n    title:  {t}\n    author: {a}")'
+    ;;
+
+  update-cache)
+    ids=$(extract_citations | python3 -c '
+import json,sys
+print(",".join(sorted({c["id"] for c in json.load(sys.stdin)})))')
+    [ -z "$ids" ] && { echo "❌ no arXiv citations found" >&2; exit 65; }
+    mkdir -p "$(dirname "$CACHE")"
+    tmp="${CACHE}.tmp.$$"
+    fetch_truth "$ids" > "$tmp" || { rm -f "$tmp"; exit 3; }
+    # Refuse to install an empty/short cache over a good one (atomic write).
+    n=$(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))))' "$tmp" 2>/dev/null || echo 0)
+    if [ "$n" -eq 0 ]; then
+      rm -f "$tmp"; echo "❌ arXiv returned no records — cache left untouched" >&2; exit 3
+    fi
+    mv "$tmp" "$CACHE"
+    printf '✓ cached ground truth for %s paper(s) → %s\n' "$n" "${CACHE#$PROJECT_DIR/}"
+    mythos_log_event "citecheck_cache_update" "{\"papers\":$n}"
+    ;;
+
+  verify)
+    truth="$CACHE"
+    if [ "$OFFLINE" -eq 0 ]; then
+      ids=$(extract_citations | python3 -c '
+import json,sys
+print(",".join(sorted({c["id"] for c in json.load(sys.stdin)})))')
+      tmp="$(mktemp)"
+      if fetch_truth "$ids" > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+        truth="$tmp"
+      else
+        printf '⚠  arXiv unreachable — falling back to cache\n' >&2
+        rm -f "$tmp"
+      fi
+    fi
+    if [ ! -f "$truth" ]; then
+      echo "❌ no ground-truth cache at ${CACHE#$PROJECT_DIR/} — run 'update-cache'" >&2
+      exit 65
+    fi
+    cites="$(mktemp)"
+    extract_citations > "$cites"
+    run_verify "$truth" "$JSON" "$cites"
+    rc=$?
+    rm -f "$cites"
+    [ "$truth" != "$CACHE" ] && rm -f "$truth"
+    exit $rc
+    ;;
+
+  show)
+    id="${1:-}"; [ -z "$id" ] && usage
+    [ -f "$CACHE" ] || { echo "❌ no cache — run 'update-cache'" >&2; exit 65; }
+    python3 - "$CACHE" "$id" <<'PY'
+import json, sys
+truth = json.load(open(sys.argv[1], encoding='utf-8'))
+rec = truth.get(sys.argv[2])
+if not rec:
+    print(f"❌ {sys.argv[2]} not in cache", file=sys.stderr)
+    sys.exit(65)
+print(f"arXiv:{sys.argv[2]}")
+print(f"  title:     {rec['title']}")
+print(f"  authors:   {', '.join(rec['authors'])}")
+print(f"  published: {rec['published']}")
+PY
+    ;;
+
+  ""|-h|--help|help) print_help ;;
+  *) echo "❌ unknown subcommand: $cmd" >&2; usage ;;
+esac

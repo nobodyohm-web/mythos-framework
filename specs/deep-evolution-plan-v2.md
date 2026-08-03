@@ -10,7 +10,7 @@
 v5.1 closed three failure modes: agent loops, lossy cross-agent handoff, unfiltered confidence inflation. **v5.2 closes the next three** that the SOTA literature explicitly calls out:
 
 1. **Hallucination in action** — tool calls referencing identifiers/paths that don't exist.
-   Source: arXiv:2601.12560 §"open challenges" + arXiv:2504.19678 v2 "failure modes in multi-agent LLM systems". `[E]`
+   Source: arXiv:2601.12560 §open-challenges + arXiv:2504.19678 v2 §failure-modes. `[E]`
 2. **Prompt injection via untrusted content channels** — fetched web pages or read files containing role-tags or "ignore previous" payloads.
    Source: same papers. `[E]`
 3. **Unbounded tool burn** — agents quietly consume hundreds of tool calls per session with no budget visibility.

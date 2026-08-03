@@ -58,6 +58,17 @@ case "$LC" in
     ROUTE="CRITIQUE"; SKILL="skills/epistemic-rigor.md"; AGENT="reviewer" ;;
   *"epistemic"*|*"hallucination"*|*"truth"*|*"verify source"*)
     ROUTE="EPISTEMIC"; SKILL="skills/epistemic-rigor.md" ;;
+  # v6.2 — route to the measured-confidence and debiased-judge primitives.
+  # A primitive nobody invokes is a primitive that does nothing, so the router
+  # surfaces them on the phrasings that actually signal the need.
+  *"are you sure"*|*"how confident"*|*"confidence"*|*"how certain"*|*"might be wrong"*|*"double check"*)
+    ROUTE="MEASURE_CONFIDENCE"; SKILL="skills/semantic-entropy.md" ;;
+  *"which is better"*|*"compare these two"*|*"a or b"*|*"pick between"*|*"which approach"*|*"prefer"*)
+    ROUTE="PAIRWISE_JUDGE"; SKILL="skills/judge-bias.md" ;;
+  *"cite"*|*"citation"*|*"paper"*|*"arxiv"*|*"reference"*|*"provenance"*)
+    ROUTE="CITATION"; SKILL="PAPERS.md" ;;
+  *"search the space"*|*"explore options"*|*"branch"*|*"tree of thought"*|*"trade study"*)
+    ROUTE="TREE_SEARCH"; SKILL="skills/tot.md" ;;
 esac
 
 # Multi-file change hint: if prompt mentions ≥3 files explicitly, suggest /team.

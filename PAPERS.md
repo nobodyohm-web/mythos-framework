@@ -37,8 +37,19 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 - **Reported gain:** ~4× efficiency vs naive uniform-N Best-of-N at matched FLOPs. PaLM 2-S with adaptive TTC beats PaLM 2-L (14× larger) on MATH.
 - **Why it works:** difficulty classification (zero-shot, 1-5) routes compute where it pays off. Difficulty→N: 1→1, 2→2, 3→4, 4→8, 5→16.
 
+### Semantic Entropy (measured confidence)
+- **Paper:** Farquhar, Kossen, Kuhn & Gal, *"Detecting hallucinations in large language models using semantic entropy"*, **Nature** 630:625-630 (2024). doi:10.1038/s41586-024-07421-0.
+- **Follow-up:** Kossen et al., *"Semantic Entropy Probes: Robust and Cheap Hallucination Detection in LLMs"*, arXiv:2406.15927 (2024).
+- **Mythos implementation:** `bin/mythos-entropy` + `skills/semantic-entropy.md` + `/entropy`.
+- **State machine:** `init → record (N times) → cluster → entropy`, plus `from-sc` to reuse an existing Self-Consistency run.
+- **What it computes:** the discrete estimator `H = -Σ p(c)·ln p(c)` over semantic equivalence classes, where two answers share a class iff they bidirectionally entail each other. This is the variant the paper gives for black-box models with no token log-probs — our case behind an API.
+- **Why it matters here:** the E/D/C/S tier was self-declared by the context that produced the claim — the same correlated-noise failure GVU exists to break, but for *confidence* instead of *verification*. Entropy replaces the self-report with a measurement.
+- **Honest limit `[E]`:** it detects **confabulation** (arbitrary, unstable wrong answers), not falsehood. A model that is confidently and *consistently* wrong scores low entropy. Low entropy means stable, never true.
+- **Tier thresholds are `[C]`:** the H_norm → E/D/C/S cut-points are a Mythos heuristic. The paper reports AUROC and prescribes no thresholds. They are calibration targets for `/calibrate`, not constants.
+
 ### Generator-Verifier-Updater (GVU)
-- **Paper:** Chojecki, *"Variance Inequality for Generator-Verifier-Updater"*, arXiv:2512.02731 (2025).
+- **Paper:** Chojecki, *"Self-Improving AI Agents through Self-Play"*, arXiv:2512.02731 (Dec 2025).
+- **Note on naming:** the *Variance Inequality* is a result **inside** that paper — the spectral stability condition on the GVU operator — not the paper's title. Mythos names the primitive after the result; the citation must name the paper.
 - **Mythos implementation:** `bin/mythos-gvu` + `skills/gvu.md`.
 - **Triad:** `record-generation → record-verification → commit-update`.
 - **Why it works:** the formal Variance Inequality says combined gen+verify noise must be bounded, but a self-judge correlates them. GVU forces a fresh-context Verifier (`reviewer` / `tester` subagent), breaking the correlation.
@@ -46,7 +57,8 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 ### Tree-of-Thoughts (ToT)
 - **Paper:** Yao et al., *"Tree of Thoughts: Deliberate Problem Solving with Large Language Models"*, arXiv:2305.10601 (2023).
 - **Mythos implementation:** `bin/mythos-tot` + `skills/tot.md`.
-- **CLI surface:** `init / expand / score / best / show`.
+- **CLI surface:** `init / expand / score / prune / best / show`, plus MCTS mode: `select` (UCT descent) and `backprop` (reward to root).
+- **MCTS mode (v6.2):** UCT selection — `mean + c·sqrt(ln(parent_visits)/visits)` (Kocsis & Szepesvári, 2006) — with unvisited children prioritised, and `best --robust` returning the most-visited root child (the standard MCTS answer criterion; a high mean off one lucky rollout is noise). Applying MCTS to LLM reasoning follows Zhang et al., *"ReST-MCTS*: LLM Self-Training via Process Reward Guided Tree Search"*, arXiv:2406.03816, and Gao et al., *"Interpretable Contrastive Monte Carlo Tree Search Reasoning"*, arXiv:2410.01707. Mythos implements the search bookkeeping only — the caller supplies the rollout reward. This closes the MCTS upgrade deferred in `specs/007-reasoning-monster`.
 - **State on disk:** each branch is a node with parent pointer + score, so the tree survives context resets.
 
 ### Blackboard (cross-agent state)
@@ -63,7 +75,7 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 ## Hardening primitives
 
 ### Tool-Hallucination Defense
-- **Paper context:** *"On the Open Challenges of Tool-Using LLMs"*, arXiv:2601.12560 (2026), §open-challenges, names this failure mode.
+- **Paper context:** Arunkumar, Gangadharan & Buyya, *"Agentic Artificial Intelligence (AI): Architectures, Taxonomies, and Evaluation of Large Language Model Agents"*, arXiv:2601.12560 (Jan 2026). Its §open-challenges names this failure mode ("hallucination during execution") alongside infinite-loop and prompt-injection failures — the three Mythos hooks defend against.
 - **Mythos implementation:** `hooks/hallucination-guard.sh` (PreToolUse).
 - **What it does:** scans Bash commands whose leading invocation requires existence (`cat`, `bash <file>`, `python3 <file>`, …) and warns when any path-like token doesn't resolve.
 - **Signal-only:** exits 0, never blocks. The warning surfaces into the next model turn.
@@ -101,6 +113,16 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 - **Theoretical backing:** standard probabilistic calibration (Brier score, reliability diagrams).
 - **Mythos implementation:** `bin/mythos-calibrate` + `/calibrate` + `tasks/confidence-log.md`.
 - **Loop:** every action logs `predicted_confidence`; the next session scores it against `actual_outcome`; `patterns.json` tracks calibration error over time.
+
+### Citation integrity (this document is machine-checked)
+
+- **Mythos implementation:** `bin/mythos-citecheck`, wired into `hooks/test-mythos.sh` and CI.
+- **The problem it solves:** "every primitive cites a paper" is worthless as a claim if nothing verifies it. A **real arXiv ID wearing a fabricated title** reads as rigorous and survives human review — that is the dangerous failure, and only an API check catches it.
+- **How:** every `arXiv:NNNN.NNNNN` in the repo is extracted with the title and author asserted beside it, then compared against the arXiv API. Titles are matched by stop-word-filtered overlap coefficient (threshold 0.65), which tolerates honestly-abbreviated titles while scoring an unrelated title near zero. `§section` references and short terms-of-art are excluded from title matching.
+- **Ground truth** is cached in `.claude/memory/citations.json` and committed, so CI verifies offline and deterministically; a non-blocking scheduled job re-checks the cache against live arXiv to catch upstream drift.
+- **Negative control:** the self-test injects a fabricated citation and asserts the checker fires. A verifier that never fires proves nothing.
+- **This found real defects.** Two fabricated titles in this very file (a GVU title and a tool-hallucination title) and one mis-attribution of Tree-of-Thoughts to a 2026 survey instead of Yao et al. Fixed in v6.2.
+- **Known gap `[D]`:** only arXiv IDs are machine-checked. Non-arXiv references (the Nature DOI above, book citations) are verified by hand.
 
 ## What's NOT cited
 

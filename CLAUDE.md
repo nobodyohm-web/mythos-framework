@@ -39,6 +39,10 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 
 **[E]** Established (primary sources / passing tests) · **[D]** Derived (proven this session) · **[C]** Conjectured (evidence but unproven, needs a spike) · **[S]** Speculative (no direct evidence, requires explicit reason). Do not inflate confidence.
 
+**A self-declared tier is a claim, not a measurement.** When a claim matters and no test can settle it, measure the tier instead of asserting it: `/entropy` samples N answers, clusters them by meaning, and derives the tier from the entropy. Low entropy means *stable*, never *true* — a consistently wrong model scores low. See `skills/semantic-entropy.md`.
+
+**When citing a paper, the title must be the paper's actual title.** A real arXiv ID carrying an invented title is the most damaging error this framework can make, because it reads as rigorous. Run `bin/mythos-citecheck verify` before committing any new citation; it is enforced in CI.
+
 ---
 
 ## L2. KNOWLEDGE — Skills (auto-load when relevant)
@@ -66,6 +70,8 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 | `skills/self-consistency.md` | Sample N reasoning paths, majority-vote final answer (arXiv:2203.11171). +17.9% GSM8K |
 | `skills/reflexion.md` | Cross-attempt episodic memory: verbal RL loop. Failed attempts write reflections; next attempts recall them (arXiv:2303.11366). +22% HumanEval |
 | `skills/best-of-n.md` | Adaptive test-time compute: classify difficulty → route to N parallel samples → score → pick best (Snell, arXiv:2408.03314). 4× efficiency |
+| `skills/semantic-entropy.md` | **Measure** confidence instead of declaring it: sample N, cluster by meaning, compute entropy (Farquhar et al., Nature 630:625-630, 2024). Detects confabulation |
+| `skills/judge-bias.md` | Debias LLM-as-judge: dual-order (position bias, arXiv:2306.05685) + anonymised authorship (self-preference, arXiv:2404.13076) |
 
 ---
 
@@ -89,6 +95,9 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 | `bin/mythos-sc` / `/sc` | Self-Consistency: `init / record / vote / status / show`. Majority-vote across N traces. |
 | `bin/mythos-reflexion` / `/reflexion` | Reflexion episodic memory: `record / recall / list / clear`. Persists failure reflections for cross-attempt learning (arXiv:2303.11366). |
 | `bin/mythos-bestofn` / `/bestofn` | Adaptive Best-of-N state machine: `init / record / choose / status / show`. Difficulty-routed compute (arXiv:2408.03314). |
+| `bin/mythos-entropy` / `/entropy` | Semantic entropy: `init / record / cluster / pending / entropy / from-sc`. Measures confabulation risk; refuses to compute on partially-clustered data. |
+| `bin/mythos-judge` / `/judge` | Debiased pairwise judging: `init / add / prompt / verdict / resolve`. Requires BOTH orders; returns `inconclusive` on disagreement rather than breaking the tie. |
+| `bin/mythos-citecheck` | Citation integrity: `scan / verify [--offline] / update-cache / show`. Validates every arXiv ID, title and author against the API. Runs in CI. |
 | `/marketplace` | Browse + install curated skills & agents from `registry/`. |
 | `/skill-install <id>` | Install a single skill (or `--tag` for bulk). |
 | `/agent-install <id>` | Install a single subagent (or `--tag` for bulk). |
@@ -154,5 +163,5 @@ Below 70 → explain WHY and what would raise it.
 Native primitives Mythos can compose with (verified via Anthropic changelog, not reimplemented):
 - `/goal "<condition>"` — Claude continues across turns until the natural-language condition is met (v2.1.139).
 - `/ultrareview` — parallel multi-agent code review of current diff or a PR. CI form: `claude ultrareview --json`.
-- `/effort xhigh` — additional effort tier for Opus 4.7 extended thinking (v2.1.111). Use for `/critique` and `/deep-evolve`.
+- `/effort xhigh` — effort tier between `high` and `max`, available on the current Opus/Sonnet generation and the default in Claude Code. Use for `/critique` and `/deep-evolve`. Do not pin this line to a specific model version — it dates fast.
 - Env vars in Bash subprocesses: `$CLAUDE_CODE_SESSION_ID`, `$CLAUDE_EFFORT`. Read via `mythos_session_id` / `mythos_effort` from `hooks/_lib.sh`.

@@ -1,0 +1,264 @@
+{
+  "2110.14168": {
+    "authors": [
+      "Karl Cobbe",
+      "Vineet Kosaraju",
+      "Mohammad Bavarian",
+      "Mark Chen",
+      "Heewoo Jun",
+      "Lukasz Kaiser",
+      "Matthias Plappert",
+      "Jerry Tworek",
+      "Jacob Hilton",
+      "Reiichiro Nakano",
+      "Christopher Hesse",
+      "John Schulman"
+    ],
+    "published": "2021-10-27",
+    "title": "Training Verifiers to Solve Math Word Problems"
+  },
+  "2203.11171": {
+    "authors": [
+      "Xuezhi Wang",
+      "Jason Wei",
+      "Dale Schuurmans",
+      "Quoc Le",
+      "Ed Chi",
+      "Sharan Narang",
+      "Aakanksha Chowdhery",
+      "Denny Zhou"
+    ],
+    "published": "2022-03-21",
+    "title": "Self-Consistency Improves Chain of Thought Reasoning in Language Models"
+  },
+  "2210.03629": {
+    "authors": [
+      "Shunyu Yao",
+      "Jeffrey Zhao",
+      "Dian Yu",
+      "Nan Du",
+      "Izhak Shafran",
+      "Karthik Narasimhan",
+      "Yuan Cao"
+    ],
+    "published": "2022-10-06",
+    "title": "ReAct: Synergizing Reasoning and Acting in Language Models"
+  },
+  "2302.12173": {
+    "authors": [
+      "Kai Greshake",
+      "Sahar Abdelnabi",
+      "Shailesh Mishra",
+      "Christoph Endres",
+      "Thorsten Holz",
+      "Mario Fritz"
+    ],
+    "published": "2023-02-23",
+    "title": "Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection"
+  },
+  "2303.11366": {
+    "authors": [
+      "Noah Shinn",
+      "Federico Cassano",
+      "Edward Berman",
+      "Ashwin Gopinath",
+      "Karthik Narasimhan",
+      "Shunyu Yao"
+    ],
+    "published": "2023-03-20",
+    "title": "Reflexion: Language Agents with Verbal Reinforcement Learning"
+  },
+  "2303.17651": {
+    "authors": [
+      "Aman Madaan",
+      "Niket Tandon",
+      "Prakhar Gupta",
+      "Skyler Hallinan",
+      "Luyu Gao",
+      "Sarah Wiegreffe",
+      "Uri Alon",
+      "Nouha Dziri",
+      "Shrimai Prabhumoye",
+      "Yiming Yang",
+      "Shashank Gupta",
+      "Bodhisattwa Prasad Majumder",
+      "Katherine Hermann",
+      "Sean Welleck",
+      "Amir Yazdanbakhsh",
+      "Peter Clark"
+    ],
+    "published": "2023-03-30",
+    "title": "Self-Refine: Iterative Refinement with Self-Feedback"
+  },
+  "2305.10601": {
+    "authors": [
+      "Shunyu Yao",
+      "Dian Yu",
+      "Jeffrey Zhao",
+      "Izhak Shafran",
+      "Thomas L. Griffiths",
+      "Yuan Cao",
+      "Karthik Narasimhan"
+    ],
+    "published": "2023-05-17",
+    "title": "Tree of Thoughts: Deliberate Problem Solving with Large Language Models"
+  },
+  "2305.14325": {
+    "authors": [
+      "Yilun Du",
+      "Shuang Li",
+      "Antonio Torralba",
+      "Joshua B. Tenenbaum",
+      "Igor Mordatch"
+    ],
+    "published": "2023-05-23",
+    "title": "Improving Factuality and Reasoning in Language Models through Multiagent Debate"
+  },
+  "2305.20050": {
+    "authors": [
+      "Hunter Lightman",
+      "Vineet Kosaraju",
+      "Yura Burda",
+      "Harri Edwards",
+      "Bowen Baker",
+      "Teddy Lee",
+      "Jan Leike",
+      "John Schulman",
+      "Ilya Sutskever",
+      "Karl Cobbe"
+    ],
+    "published": "2023-05-31",
+    "title": "Let's Verify Step by Step"
+  },
+  "2306.05685": {
+    "authors": [
+      "Lianmin Zheng",
+      "Wei-Lin Chiang",
+      "Ying Sheng",
+      "Siyuan Zhuang",
+      "Zhanghao Wu",
+      "Yonghao Zhuang",
+      "Zi Lin",
+      "Zhuohan Li",
+      "Dacheng Li",
+      "Eric P. Xing",
+      "Hao Zhang",
+      "Joseph E. Gonzalez",
+      "Ion Stoica"
+    ],
+    "published": "2023-06-09",
+    "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena"
+  },
+  "2309.11495": {
+    "authors": [
+      "Shehzaad Dhuliawala",
+      "Mojtaba Komeili",
+      "Jing Xu",
+      "Roberta Raileanu",
+      "Xian Li",
+      "Asli Celikyilmaz",
+      "Jason Weston"
+    ],
+    "published": "2023-09-20",
+    "title": "Chain-of-Verification Reduces Hallucination in Large Language Models"
+  },
+  "2404.13076": {
+    "authors": [
+      "Arjun Panickssery",
+      "Samuel R. Bowman",
+      "Shi Feng"
+    ],
+    "published": "2024-04-15",
+    "title": "LLM Evaluators Recognize and Favor Their Own Generations"
+  },
+  "2406.03816": {
+    "authors": [
+      "Dan Zhang",
+      "Sining Zhoubian",
+      "Ziniu Hu",
+      "Yisong Yue",
+      "Yuxiao Dong",
+      "Jie Tang"
+    ],
+    "published": "2024-06-06",
+    "title": "ReST-MCTS*: LLM Self-Training via Process Reward Guided Tree Search"
+  },
+  "2406.15927": {
+    "authors": [
+      "Jannik Kossen",
+      "Jiatong Han",
+      "Muhammed Razzak",
+      "Lisa Schut",
+      "Shreshth Malik",
+      "Yarin Gal"
+    ],
+    "published": "2024-06-22",
+    "title": "Semantic Entropy Probes: Robust and Cheap Hallucination Detection in LLMs"
+  },
+  "2408.03314": {
+    "authors": [
+      "Charlie Snell",
+      "Jaehoon Lee",
+      "Kelvin Xu",
+      "Aviral Kumar"
+    ],
+    "published": "2024-08-06",
+    "title": "Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters"
+  },
+  "2410.01707": {
+    "authors": [
+      "Zitian Gao",
+      "Boye Niu",
+      "Xuzheng He",
+      "Haotian Xu",
+      "Hongzhang Liu",
+      "Aiwei Liu",
+      "Xuming Hu",
+      "Lijie Wen"
+    ],
+    "published": "2024-10-02",
+    "title": "Interpretable Contrastive Monte Carlo Tree Search Reasoning"
+  },
+  "2502.15861": {
+    "authors": [
+      "Yara Kyrychenko",
+      "Ke Zhou",
+      "Edyta Bogucka",
+      "Daniele Quercia"
+    ],
+    "published": "2025-02-21",
+    "title": "C3AI: Crafting and Evaluating Constitutions for Constitutional AI"
+  },
+  "2504.04918": {
+    "authors": [
+      "Xue Zhang"
+    ],
+    "published": "2025-04-07",
+    "title": "Constitution or Collapse? Exploring Constitutional AI with Llama 3-8B"
+  },
+  "2504.19678": {
+    "authors": [
+      "Mohamed Amine Ferrag",
+      "Norbert Tihanyi",
+      "Merouane Debbah"
+    ],
+    "published": "2025-04-28",
+    "title": "From LLM Reasoning to Autonomous AI Agents: A Comprehensive Review"
+  },
+  "2512.02731": {
+    "authors": [
+      "Przemyslaw Chojecki"
+    ],
+    "published": "2025-12-02",
+    "title": "Self-Improving AI Agents through Self-Play"
+  },
+  "2601.12560": {
+    "authors": [
+      "Arunkumar V",
+      "Gangadharan G. R.",
+      "Rajkumar Buyya"
+    ],
+    "published": "2026-01-18",
+    "title": "Agentic Artificial Intelligence (AI): Architectures, Taxonomies, and Evaluation of Large Language Model Agents"
+  }
+}

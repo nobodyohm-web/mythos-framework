@@ -8,18 +8,46 @@
 #   gvu-<task>-update   — consolidated update (lesson + outcome)
 #
 # Subcommands:
-#   record-generation   <task-id> <payload-file|->
-#   record-verification <task-id> <pass|fail> [reason]
+#   record-generation   <task-id> <payload-file|-> [--generator=<id>]
+#   record-verification <task-id> <pass|fail> [reason] [--verifier=<id>]
 #   commit-update       <task-id>
 #   status              <task-id>
 #
-# Storage layout: delegates to bin/mythos-blackboard. One task = three topics.
+# Actor identity (--generator / --verifier) is recorded in a fourth topic,
+# gvu-<task>-actors, and checked at commit time. If the same actor both
+# generated and verified, the Variance Inequality's decorrelation premise is
+# violated: a self-judge correlates generation and verification noise. That is
+# also the documented self-preference bias — evaluators recognise and favour
+# their own generations (Panickssery, Bowman & Feng, arXiv:2404.13076). The
+# update is still committed, but tiered C instead of D, with a warning.
+#
+# Both flags are optional for backward compatibility; omitting them means the
+# check cannot run, and commit-update says so rather than implying it passed.
+#
+# For pairwise A-vs-B judging (position bias, anonymised candidates), use
+# bin/mythos-judge instead.
+#
+# Storage layout: delegates to bin/mythos-blackboard. One task = four topics.
 set -uo pipefail
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 . "$PROJECT_DIR/hooks/_lib.sh"
 BB="$PROJECT_DIR/bin/mythos-blackboard"
 
-usage() { sed -n '2,15p' "$0" >&2; exit 64; }
+usage() { sed -n '2,30p' "$0" >&2; exit 64; }
+
+# Merge one actor role into gvu-<task>-actors without clobbering the other.
+record_actor() {
+  local task="$1" role="$2" who="$3"
+  [ -z "$who" ] && return 0
+  command -v jq >/dev/null 2>&1 || return 0
+  local prev gen ver
+  prev=$("$BB" read "gvu-$task-actors" 2>/dev/null | tail -n 1 || true)
+  gen=$(printf '%s' "$prev" | jq -r '.payload.generator // empty' 2>/dev/null)
+  ver=$(printf '%s' "$prev" | jq -r '.payload.verifier // empty' 2>/dev/null)
+  case "$role" in generator) gen="$who" ;; verifier) ver="$who" ;; esac
+  jq -nc --arg g "$gen" --arg v "$ver" '{generator:$g,verifier:$v}' \
+    | "$BB" write "gvu-$task-actors" - --tier=E >/dev/null
+}
 
 # Validate task-id (same rules as blackboard topic; we add the gvu- prefix).
 validate_task() {
@@ -37,21 +65,32 @@ validate_task() {
 cmd="${1:-}"; shift || true
 case "$cmd" in
   record-generation)
-    task="${1:-}"; src="${2:-}"
+    task="${1:-}"; src="${2:-}"; shift 2 2>/dev/null || true
     [ -z "$task" ] || [ -z "$src" ] && usage
     validate_task "$task"
+    generator=""
+    for a in "$@"; do case "$a" in --generator=*) generator="${a#--generator=}" ;; esac; done
     if [ "$src" = "-" ]; then payload="$(cat)"; else
       [ ! -f "$src" ] && { echo "❌ no such file: $src" >&2; exit 1; }
       payload="$(cat "$src")"
     fi
     printf '%s' "$payload" | "$BB" write "gvu-$task-gen" - --tier=D
+    record_actor "$task" generator "$generator"
     ;;
 
   record-verification)
-    task="${1:-}"; verdict="${2:-}"; reason="${3:-}"
+    task="${1:-}"; verdict="${2:-}"; reason=""; verifier=""
     [ -z "$task" ] || [ -z "$verdict" ] && usage
     validate_task "$task"
+    shift 2 2>/dev/null || true
+    for a in "$@"; do
+      case "$a" in
+        --verifier=*) verifier="${a#--verifier=}" ;;
+        *) [ -z "$reason" ] && reason="$a" ;;
+      esac
+    done
     case "$verdict" in pass|fail) ;; *) echo "❌ verdict must be pass|fail" >&2; exit 64 ;; esac
+    record_actor "$task" verifier "$verifier"
     if command -v jq >/dev/null 2>&1; then
       payload="$(jq -nc --arg v "$verdict" --arg r "$reason" '{verdict:$v,reason:$r}')"
     else
@@ -83,17 +122,39 @@ case "$cmd" in
     fi
     [ -z "$verdict" ] && { echo "❌ verify entry malformed" >&2; exit 65; }
     ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    # Decorrelation check: GVU's whole premise is that the verifier is a
+    # different context from the generator. If it wasn't, say so and tier down.
+    tier="D"; decorrelated="unknown"; warning=""
+    if command -v jq >/dev/null 2>&1; then
+      act_line=$("$BB" read "gvu-$task-actors" 2>/dev/null | tail -n 1 || true)
+      gen_id=$(printf '%s' "$act_line" | jq -r '.payload.generator // empty' 2>/dev/null)
+      ver_id=$(printf '%s' "$act_line" | jq -r '.payload.verifier // empty' 2>/dev/null)
+      if [ -n "$gen_id" ] && [ -n "$ver_id" ]; then
+        if [ "$gen_id" = "$ver_id" ]; then
+          tier="C"; decorrelated="no"
+          warning="SELF-JUDGING: generator and verifier are both '$gen_id'. GVU assumes independent generation and verification noise; a self-judge correlates them (arXiv:2512.02731), and evaluators favour their own generations (arXiv:2404.13076). Tier capped at C — re-verify with a fresh-context reviewer."
+        else
+          decorrelated="yes"
+        fi
+      else
+        warning="Actors not recorded (--generator/--verifier omitted): decorrelation could NOT be checked. This update is not evidence the verifier was independent."
+      fi
+    fi
     if command -v jq >/dev/null 2>&1; then
       upd=$(jq -nc --arg t "$task" --arg v "$verdict" --arg r "$reason" --arg ts "$ts" \
-        '{task:$t,verdict:$v,reason:$r,ts:$ts}')
+                   --arg g "${gen_id:-}" --arg vf "${ver_id:-}" --arg d "$decorrelated" \
+                   --arg tier "$tier" --arg w "$warning" \
+        '{task:$t,verdict:$v,reason:$r,generator:$g,verifier:$vf,
+          decorrelated:$d,tier:$tier,warning:$w,ts:$ts}')
     else
       esc_r=$(printf '%s' "$reason" | sed 's/\\/\\\\/g; s/"/\\"/g')
-      upd="{\"task\":\"$task\",\"verdict\":\"$verdict\",\"reason\":\"$esc_r\",\"ts\":\"$ts\"}"
+      upd="{\"task\":\"$task\",\"verdict\":\"$verdict\",\"reason\":\"$esc_r\",\"tier\":\"$tier\",\"ts\":\"$ts\"}"
     fi
-    printf '%s' "$upd" | "$BB" write "gvu-$task-update" - --tier=D
+    printf '%s' "$upd" | "$BB" write "gvu-$task-update" - --tier="$tier"
     mythos_lock_release "gvu-$task"
     trap - EXIT
-    printf '✓ committed update for %s → %s\n' "$task" "$verdict"
+    printf '✓ committed update for %s → %s [tier %s]\n' "$task" "$verdict" "$tier"
+    [ -n "$warning" ] && printf '⚠  %s\n' "$warning" >&2
     ;;
 
   status)

@@ -41,6 +41,21 @@ jobs:
       - name: Run self-test
         run: bash hooks/test-mythos.sh
 
+      # The README advertises a test count. Assert it against the real run —
+      # the self-test cannot check this itself without being self-referential.
+      - name: Assert README advertises the real test count
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          actual=$(bash hooks/test-mythos.sh | grep -oE '[0-9]+/[0-9]+ checks passed' \
+                   | grep -oE '^[0-9]+')
+          claimed=$(grep -oE '[0-9]+/[0-9]+ self-tests pass' README.md \
+                    | head -1 | grep -oE '^[0-9]+')
+          echo "actual=$actual claimed=$claimed"
+          if [ "$actual" != "$claimed" ]; then
+            echo "::error::README claims $claimed self-tests, the suite runs $actual"
+            exit 1
+          fi
+
       - name: Smoke-test CLIs
         run: |
           set -e
@@ -51,6 +66,33 @@ jobs:
           bin/mythos-budget --json >/dev/null || true
           bin/mythos-cove status --topic ci-smoke || true
           bin/mythos-sc status --topic ci-smoke || true
+          bin/mythos-citecheck scan >/dev/null
+
+  citations:
+    name: Citation integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Blocking: every citation must match the committed ground-truth cache.
+      # Offline, so a PR never fails because arXiv is having a bad day.
+      - name: Verify citations against committed ground truth
+        run: bin/mythos-citecheck verify --offline
+
+      # Advisory: catch cache drift (a paper retitled or withdrawn upstream).
+      # Network flake must not redden a PR, so this step is non-fatal.
+      - name: Cross-check the cache against the live arXiv API
+        continue-on-error: true
+        run: |
+          bin/mythos-citecheck update-cache
+          if ! git diff --quiet -- .claude/memory/citations.json; then
+            echo "::warning::citations.json drifted from arXiv — review and commit the refresh"
+            git --no-pager diff -- .claude/memory/citations.json
+          fi
+          bin/mythos-citecheck verify
 
   lint-shell:
     name: ShellCheck

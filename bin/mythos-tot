@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# mythos-tot — Tree-of-Thoughts state CLI (arXiv:2601.12560 §cognitive arch).
+# mythos-tot — Tree-of-Thoughts state CLI (Yao et al., arXiv:2305.10601).
+# Placement in an agent architecture follows arXiv:2601.12560 §cognitive-arch.
 #
 # Maintains a JSON tree under .claude/state/tot/<task>.json. Lets a multi-step
 # planner branch-and-score instead of carrying the whole search inline.
@@ -12,8 +13,29 @@
 #   expand <task> <parent-id> <child-goal>...
 #   score  <task> <id> <0-100> [reason]
 #   prune  <task> <id>
-#   best   <task>            # highest-scoring leaf, JSON {best,score,path,goal}
-#   show   <task>            # render tree
+#   best   <task> [--robust] # highest-scoring leaf; --robust = most-visited child
+#   show   <task>            # render tree (visits/value shown when search is used)
+#
+# MCTS mode — turns the tree from a static scored fan-out into a guided search:
+#   select   <task> [--c=N]  # walk root→leaf by UCT, print the node to expand next
+#   backprop <task> <id> <reward-0-100>
+#                            # propagate a rollout reward from <id> up to the root
+#
+# UCT (Kocsis & Szepesvari, 2006): argmax over children of
+#     mean_value + c * sqrt( ln(parent_visits) / visits )
+# Unvisited children sort first (infinite exploration term), so every sibling is
+# tried once before the tree deepens. Default c = 1.414 (~sqrt 2), the standard
+# constant for rewards normalised to [0,1]; raise it to explore more, lower it to
+# exploit a promising branch harder.
+#
+# Applying MCTS to LLM reasoning follows Zhang et al., "ReST-MCTS*: LLM
+# Self-Training via Process Reward Guided Tree Search", arXiv:2406.03816, and
+# Gao et al., "Interpretable Contrastive Monte Carlo Tree Search Reasoning",
+# arXiv:2410.01707. Mythos implements the search bookkeeping only — the CALLER
+# supplies the rollout reward, exactly as it supplies scores today.
+#
+# Plain `expand`/`score`/`best` still work unchanged; `visits`/`value_sum`
+# default to 0 on nodes created before this feature existed.
 #
 set -uo pipefail
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -26,7 +48,7 @@ mkdir -p "$TOT_DIR"
 # 6 of 10 children + produced an intermediate unparseable JSON file).
 . "$PROJECT_DIR/hooks/_lib.sh"
 
-usage() { sed -n '2,17p' "$0" >&2; exit 64; }
+usage() { sed -n '2,38p' "$0" >&2; exit 64; }
 validate_task() {
   case "$1" in
     ""|*[!A-Za-z0-9._-]*) echo "❌ invalid task name (chars): $1" >&2; exit 64 ;;
@@ -157,14 +179,36 @@ PY
     ;;
 
   best)
-    task="${1:-}"; [ -z "$task" ] && usage
+    task="${1:-}"; shift || true
+    [ -z "$task" ] && usage
     validate_task "$task"
     file="$TOT_DIR/$task.json"
     [ ! -f "$file" ] && { echo "❌ no such task" >&2; exit 1; }
-    python3 - "$file" <<'PY'
+    robust=0
+    for a in "$@"; do [ "$a" = "--robust" ] && robust=1; done
+    python3 - "$file" "$robust" <<'PY'
 import json, sys
-file = sys.argv[1]
+file, robust = sys.argv[1], sys.argv[2] == '1'
 with open(file) as f: tree = json.load(f)
+
+if robust:
+    # Robust child (standard MCTS answer criterion): the root child with the
+    # MOST VISITS, not the best mean. A high mean off one lucky rollout is
+    # noise; visit count is what the search actually committed compute to.
+    nodes = tree["nodes"]
+    kids = [k for k in nodes[tree["root"]]["children"] if nodes[k]["status"] != "pruned"]
+    kids = [k for k in kids if nodes[k].get("visits", 0) > 0]
+    if not kids:
+        print(json.dumps({"best": None,
+                          "reason": "no visited root child — run select/backprop first"}))
+        sys.exit(0)
+    win = max(kids, key=lambda k: nodes[k]["visits"])
+    n = nodes[win]
+    print(json.dumps({"best": win, "goal": n["goal"], "criterion": "robust-child",
+                      "visits": n["visits"],
+                      "mean_value": round(n["value_sum"] / n["visits"], 4)}, indent=2))
+    sys.exit(0)
+
 best = None; best_score = -1
 for n in tree["nodes"].values():
     if n["status"] == "pruned": continue
@@ -200,6 +244,92 @@ def render(nid, depth=0):
     for c in n["children"]: render(c, depth+1)
 render(tree["root"])
 PY
+    ;;
+
+  select)
+    task="${1:-}"; shift || true
+    [ -z "$task" ] && usage
+    validate_task "$task"
+    file="$TOT_DIR/$task.json"
+    [ -f "$file" ] || { echo "❌ no such task: $task" >&2; exit 65; }
+    c="1.414"
+    for a in "$@"; do case "$a" in --c=*) c="${a#--c=}" ;; esac; done
+    python3 - "$file" "$c" <<'PY'
+import json, math, sys
+file, c = sys.argv[1], float(sys.argv[2])
+tree = json.load(open(file))
+nodes = tree["nodes"]
+
+def live(nid):
+    return [k for k in nodes[nid]["children"] if nodes[k]["status"] != "pruned"]
+
+def visits(n):     return nodes[n].get("visits", 0)
+def value_sum(n):  return nodes[n].get("value_sum", 0.0)
+
+cur, path = tree["root"], [tree["root"]]
+if nodes[cur]["status"] == "pruned":
+    sys.stderr.write("❌ root is pruned — nothing to search\n"); sys.exit(65)
+
+while True:
+    kids = live(cur)
+    if not kids:
+        break                      # leaf: this is the node to expand / roll out
+    unvisited = [k for k in kids if visits(k) == 0]
+    if unvisited:
+        # Try every sibling once before deepening — the infinite exploration
+        # term of UCT, expressed directly to avoid a division by zero.
+        cur = unvisited[0]
+    else:
+        pv = max(visits(cur), 1)
+        cur = max(kids, key=lambda k: (value_sum(k) / visits(k))
+                                      + c * math.sqrt(math.log(pv) / visits(k)))
+    path.append(cur)
+
+n = nodes[cur]
+print(json.dumps({
+    "select": cur, "goal": n["goal"], "path": path, "depth": len(path) - 1,
+    "visits": visits(cur), "status": n["status"],
+    "mean_value": round(value_sum(cur) / visits(cur), 4) if visits(cur) else None,
+    "c": c,
+    "next": f"expand this node, roll out, then: mythos-tot backprop <task> {cur} <reward>",
+}, indent=2))
+PY
+    ;;
+
+  backprop)
+    task="${1:-}"; nid="${2:-}"; reward="${3:-}"
+    { [ -z "$task" ] || [ -z "$nid" ] || [ -z "$reward" ]; } && usage
+    validate_task "$task"
+    case "$reward" in ''|*[!0-9]*) echo "❌ reward must be an integer 0-100" >&2; exit 64 ;; esac
+    { [ "$reward" -lt 0 ] || [ "$reward" -gt 100 ]; } && { echo "❌ reward out of range 0-100" >&2; exit 64; }
+    file="$TOT_DIR/$task.json"
+    [ -f "$file" ] || { echo "❌ no such task: $task" >&2; exit 65; }
+    tot_lock "$task"
+    python3 - "$file" "$nid" "$reward" <<'PY'
+import json, sys
+file, nid, reward = sys.argv[1], sys.argv[2], int(sys.argv[3])
+tree = json.load(open(file))
+nodes = tree["nodes"]
+if nid not in nodes:
+    sys.stderr.write(f"❌ no such node: {nid}\n"); sys.exit(65)
+
+# Normalise to [0,1] so the default exploration constant is meaningful.
+r, walked = reward / 100.0, []
+cur = nid
+while cur is not None:
+    n = nodes[cur]
+    n["visits"] = n.get("visits", 0) + 1
+    n["value_sum"] = n.get("value_sum", 0.0) + r
+    walked.append(cur)
+    cur = n["parent"]
+
+json.dump(tree, open(file, "w"), indent=2)
+print(f"✓ backprop {reward} from {nid} → root over {len(walked)} node(s): "
+      + " → ".join(walked))
+PY
+    rc=$?
+    tot_unlock "$task"
+    exit $rc
     ;;
 
   ""|-h|--help|help) usage ;;

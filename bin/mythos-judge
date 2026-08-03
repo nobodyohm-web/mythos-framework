@@ -1,0 +1,306 @@
+#!/usr/bin/env bash
+# mythos-judge — debiased pairwise judging protocol.
+#
+# LLM-as-a-judge is load-bearing in Mythos (/critique, GVU, Best-of-N scoring).
+# The literature documents three biases that make a naive judge unreliable, and
+# this CLI mechanically defends against each:
+#
+#   1. POSITION BIAS — the same pair judged in the other order flips the winner.
+#      Zheng et al., "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+#      arXiv:2306.05685 (2023). Defence: every pair is judged TWICE, in both
+#      orders, with the presented labels remapped so the judge cannot tell which
+#      pass it is on. Disagreement between passes is not a tie-break to be
+#      resolved — it is evidence the judge is reading position, not content, so
+#      `resolve` returns `inconclusive`.
+#
+#   2. SELF-PREFERENCE BIAS — evaluators recognise and favour their own output.
+#      Panickssery, Bowman & Feng, "LLM Evaluators Recognize and Favor Their Own
+#      Generations", arXiv:2404.13076 (2024). Defence: authorship is recorded at
+#      `add` and NEVER shown by `prompt`. If the winner's author is the judge,
+#      `resolve` flags it and caps the tier at C.
+#
+#   3. VERBOSITY BIAS — judges prefer longer answers independent of quality
+#      (Zheng et al., ibid.). Defence: `resolve` reports the length ratio and
+#      warns when the winner is materially longer.
+#
+# Subcommands:
+#   init    <task-id> <question-file|->
+#   add     <task-id> <candidate-file|-> --author=<id>
+#   prompt  <task-id> --order=forward|reverse
+#                                    # anonymised block to hand a fresh judge
+#   verdict <task-id> --order=forward|reverse --winner=A|B|tie [--reason=...]
+#   resolve <task-id> [--judge=<id>] [--json]
+#                                    # require both orders to agree
+#   status  <task-id>
+#   show    <task-id>
+#   clear   <task-id>
+#
+# Exactly TWO candidates. Pairwise position-bias control is defined for a pair;
+# for N candidates score them independently (bin/mythos-bestofn) instead.
+#
+# This is a STATE MACHINE. The CALLER runs the judge — in a FRESH context, once
+# per order, without seeing this file's authorship records.
+#
+# Exit: 0 ok · 64 usage · 65 missing/incomplete state · 3 missing dependency
+set -uo pipefail
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$PROJECT_DIR/hooks/_lib.sh"
+J_DIR="$PROJECT_DIR/.claude/state/judge"
+mkdir -p "$J_DIR"
+
+usage() { sed -n '2,40p' "$0" >&2; exit 64; }
+print_help() { sed -n '2,40p' "$0"; }
+
+mythos_has python3 || { echo "❌ python3 required" >&2; exit 3; }
+
+validate_task() {
+  case "$1" in
+    ""|*[!A-Za-z0-9._-]*) echo "❌ invalid task-id (chars): $1" >&2; exit 64 ;;
+  esac
+  [ "${#1}" -gt 64 ] && { echo "❌ task-id > 64 chars" >&2; exit 64; }
+  return 0
+}
+
+state_file() { printf '%s/%s.json' "$J_DIR" "$1"; }
+require_state() {
+  [ -f "$(state_file "$1")" ] || {
+    echo "❌ no judge run '$1' — call 'init' first" >&2; exit 65; }
+}
+read_payload() {
+  if [ "$1" = "-" ]; then cat; else
+    [ -f "$1" ] || { echo "❌ no such file: $1" >&2; exit 1; }
+    cat "$1"
+  fi
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  init)
+    task="${1:-}"; src="${2:-}"
+    [ -z "$task" ] || [ -z "$src" ] && usage
+    validate_task "$task"
+    q="$(read_payload "$src")"
+    python3 - "$(state_file "$task")" "$task" "$q" "$(mythos_ts)" <<'PY'
+import json, sys
+path, task, q, ts = sys.argv[1:5]
+json.dump({'task': task, 'question': q, 'candidates': [],
+           'verdicts': {}, 'ts': ts}, open(path, 'w'), indent=2, ensure_ascii=False)
+PY
+    printf '✓ judge run %s initialised\n' "$task"
+    ;;
+
+  add)
+    task="${1:-}"; src="${2:-}"; shift 2 2>/dev/null || true
+    [ -z "$task" ] || [ -z "$src" ] && usage
+    validate_task "$task"; require_state "$task"
+    author=""
+    for a in "$@"; do case "$a" in --author=*) author="${a#--author=}" ;; esac; done
+    [ -z "$author" ] && { echo "❌ --author=<id> is required (self-preference detection needs it)" >&2; exit 64; }
+    text="$(read_payload "$src")"
+    python3 - "$(state_file "$task")" "$text" "$author" "$(mythos_ts)" <<'PY'
+import json, sys
+path, text, author, ts = sys.argv[1:5]
+d = json.load(open(path))
+if len(d['candidates']) >= 2:
+    print("❌ exactly two candidates — pairwise bias control is defined for a pair",
+          file=sys.stderr)
+    sys.exit(64)
+label = 'AB'[len(d['candidates'])]
+d['candidates'].append({'label': label, 'text': text, 'author': author, 'ts': ts})
+json.dump(d, open(path, 'w'), indent=2, ensure_ascii=False)
+print(f"✓ candidate {label} added (author recorded, never shown to the judge)")
+PY
+    ;;
+
+  prompt)
+    task="${1:-}"; shift || true
+    [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    order="forward"
+    for a in "$@"; do case "$a" in --order=*) order="${a#--order=}" ;; esac; done
+    case "$order" in forward|reverse) ;; *) echo "❌ --order must be forward|reverse" >&2; exit 64 ;; esac
+    python3 - "$(state_file "$task")" "$order" <<'PY'
+import json, sys
+path, order = sys.argv[1], sys.argv[2]
+d = json.load(open(path))
+c = d['candidates']
+if len(c) != 2:
+    print(f"❌ need exactly 2 candidates, have {len(c)}", file=sys.stderr)
+    sys.exit(65)
+# In reverse, the SECOND candidate is presented first and relabelled "A".
+# The judge therefore cannot infer which pass it is on from the labels — the
+# only difference between passes is presentation order, which is the variable
+# we are testing.
+shown = [c[1], c[0]] if order == 'reverse' else [c[0], c[1]]
+print(f"# Judgement task ({order} pass — judge in a FRESH context)\n")
+print(f"## Question\n\n{d['question'].strip()}\n")
+for presented, cand in zip('AB', shown):
+    print(f"## Candidate {presented}\n\n{cand['text'].strip()}\n")
+print("## Instructions\n")
+print("Pick the better candidate on correctness first, then completeness.")
+print("Ignore length: a longer answer is not a better answer.")
+print("Answer with exactly one of: A, B, tie — plus one sentence of reason.\n")
+print(f"Record with: mythos-judge verdict {d['task']} --order={order} --winner=<A|B|tie>")
+PY
+    ;;
+
+  verdict)
+    task="${1:-}"; shift || true
+    [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    order=""; winner=""; reason=""
+    for a in "$@"; do
+      case "$a" in
+        --order=*)  order="${a#--order=}" ;;
+        --winner=*) winner="${a#--winner=}" ;;
+        --reason=*) reason="${a#--reason=}" ;;
+      esac
+    done
+    case "$order" in forward|reverse) ;; *) echo "❌ --order must be forward|reverse" >&2; exit 64 ;; esac
+    case "$winner" in A|B|tie) ;; *) echo "❌ --winner must be A|B|tie" >&2; exit 64 ;; esac
+    python3 - "$(state_file "$task")" "$order" "$winner" "$reason" "$(mythos_ts)" <<'PY'
+import json, sys
+path, order, winner, reason, ts = sys.argv[1:6]
+d = json.load(open(path))
+if len(d['candidates']) != 2:
+    print("❌ need exactly 2 candidates before recording a verdict", file=sys.stderr)
+    sys.exit(65)
+# Translate the PRESENTED label back to the underlying candidate. This is the
+# whole trick: in the reverse pass, presented "A" is candidate B.
+if winner == 'tie':
+    actual = 'tie'
+else:
+    idx = 'AB'.index(winner)
+    actual = (['B', 'A'] if order == 'reverse' else ['A', 'B'])[idx]
+d['verdicts'][order] = {'presented_winner': winner, 'actual_winner': actual,
+                        'reason': reason, 'ts': ts}
+json.dump(d, open(path, 'w'), indent=2, ensure_ascii=False)
+print(f"✓ {order} pass: presented '{winner}' → candidate {actual}")
+PY
+    ;;
+
+  resolve)
+    task="${1:-}"; shift || true
+    [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    judge=""; as_json=0
+    for a in "$@"; do
+      case "$a" in
+        --judge=*) judge="${a#--judge=}" ;;
+        --json)    as_json=1 ;;
+      esac
+    done
+    python3 - "$(state_file "$task")" "$judge" "$as_json" "$(mythos_ts)" <<'PY'
+import json, sys
+path, judge, as_json, ts = sys.argv[1], sys.argv[2], sys.argv[3] == '1', sys.argv[4]
+d = json.load(open(path))
+v = d.get('verdicts', {})
+missing = [o for o in ('forward', 'reverse') if o not in v]
+if missing:
+    # Refusing here is the point: a single-order verdict is exactly the
+    # measurement position bias contaminates.
+    print(f"❌ missing {', '.join(missing)} pass — both orders are required",
+          file=sys.stderr)
+    print("   run: mythos-judge prompt <task> --order=<missing>  (fresh context)",
+          file=sys.stderr)
+    sys.exit(65)
+
+fwd, rev = v['forward']['actual_winner'], v['reverse']['actual_winner']
+cands = {c['label']: c for c in d['candidates']}
+warnings = []
+
+if fwd != rev:
+    outcome, winner, tier = 'inconclusive', None, 'C'
+    warnings.append(
+        f"POSITION BIAS: forward chose {fwd}, reverse chose {rev}. The judge is "
+        "reading order, not content (Zheng et al., arXiv:2306.05685). Treat this "
+        "as no decision — do not average the passes.")
+elif fwd == 'tie':
+    outcome, winner, tier = 'tie', None, 'C'
+else:
+    outcome, winner, tier = 'decided', fwd, 'D'
+
+if winner:
+    w, l = cands[winner], cands['B' if winner == 'A' else 'A']
+    if judge and w['author'] == judge:
+        tier = 'C'
+        warnings.append(
+            f"SELF-PREFERENCE: the winning candidate was authored by the judge "
+            f"('{judge}'). Evaluators favour their own generations "
+            "(Panickssery et al., arXiv:2404.13076). Tier capped at C — re-judge "
+            "with an independent verifier.")
+    lw, ll = len(w['text'].split()), len(l['text'].split())
+    ratio = (lw / ll) if ll else float('inf')
+    if ratio >= 1.5:
+        warnings.append(
+            f"VERBOSITY: winner is {ratio:.1f}x longer than the loser "
+            f"({lw} vs {ll} words). Judges prefer length independent of quality "
+            "(Zheng et al.) — confirm the extra length carries content.")
+elif not judge:
+    pass
+
+if not judge:
+    warnings.append(
+        "NO --judge given: self-preference could not be checked. Pass "
+        "--judge=<id> naming the verifier context.")
+
+out = {'task': d['task'], 'outcome': outcome, 'winner': winner,
+       'winning_author': cands[winner]['author'] if winner else None,
+       'forward_winner': fwd, 'reverse_winner': rev,
+       'order_agreement': fwd == rev, 'judge': judge or None,
+       'tier': tier, 'warnings': warnings, 'ts': ts,
+       'protocol': 'dual-order anonymised pairwise (Zheng 2306.05685; Panickssery 2404.13076)'}
+d['resolution'] = out
+json.dump(d, open(path, 'w'), indent=2, ensure_ascii=False)
+
+if as_json:
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+else:
+    print(f"── judge resolution: {d['task']} ──")
+    print(f"  forward pass:  {fwd}")
+    print(f"  reverse pass:  {rev}")
+    print(f"  agreement:     {'yes' if fwd == rev else 'NO — position bias'}")
+    print(f"  outcome:       {outcome}" + (f" → candidate {winner} "
+          f"(author: {cands[winner]['author']})" if winner else ""))
+    print(f"  tier:          [{tier}]")
+    for w in warnings:
+        print(f"\n  ⚠  {w}")
+sys.exit(0)
+PY
+    ;;
+
+  status)
+    task="${1:-}"; [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    python3 - "$(state_file "$task")" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(f"── judge status: {d['task']} ──")
+print(f"  question:   {(d.get('question') or '').strip()[:70]}")
+print(f"  candidates: {len(d['candidates'])}/2")
+for c in d['candidates']:
+    print(f"    {c['label']}: author={c['author']}  {len(c['text'].split())} words")
+for o in ('forward', 'reverse'):
+    r = d['verdicts'].get(o)
+    print(f"  {o:8} pass: {('→ ' + r['actual_winner']) if r else 'not judged'}")
+r = d.get('resolution')
+print(f"  resolution: {(r['outcome'] + ' [' + r['tier'] + ']') if r else 'not resolved'}")
+PY
+    ;;
+
+  show)
+    task="${1:-}"; [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    cat "$(state_file "$task")"
+    ;;
+
+  clear)
+    task="${1:-}"; [ -z "$task" ] && usage
+    validate_task "$task"
+    rm -f "$(state_file "$task")"
+    printf '✓ cleared judge run %s\n' "$task"
+    ;;
+
+  ""|-h|--help|help) print_help ;;
+  *) echo "❌ unknown subcommand: $cmd" >&2; usage ;;
+esac

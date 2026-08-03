@@ -1024,6 +1024,427 @@ check "skills/best-of-n.md cites arXiv:2408.03314" $?
 [ -f "$P/specs/009-revolution/spec.md" ]
 check "specs/009-revolution/spec.md exists" $?
 
+section "Semantic entropy (v6.2)"
+
+# 7j.1 binary + docs
+[ -x "$P/bin/mythos-entropy" ]; check "+x:    bin/mythos-entropy" $?
+[ -f "$P/skills/semantic-entropy.md" ]; check "skills/semantic-entropy.md exists" $?
+[ -f "$P/.claude/commands/entropy.md" ]; check ".claude/commands/entropy.md exists" $?
+grep -q "s41586-024-07421-0" "$P/skills/semantic-entropy.md"
+check "skills/semantic-entropy.md cites the Nature DOI" $?
+"$P/bin/mythos-entropy" help 2>/dev/null | grep -q 'Farquhar'
+check "entropy help cites Farquhar et al. (Nature 2024)" $?
+
+# 7j.2 total consensus → H = 0 → tier D
+"$P/bin/mythos-entropy" clear _smoke_ent_c >/dev/null 2>&1 || true
+echo "q" | "$P/bin/mythos-entropy" init _smoke_ent_c - >/dev/null
+for i in 1 2 3 4; do
+  echo "same meaning $i" | "$P/bin/mythos-entropy" record _smoke_ent_c - --cluster=c1 >/dev/null
+done
+"$P/bin/mythos-entropy" entropy _smoke_ent_c --json 2>/dev/null \
+  | jq -e '.entropy_normalised == 0 and .tier == "D" and .n_clusters == 1' >/dev/null
+check "entropy: 4 samples / 1 meaning → H_norm=0, tier D" $?
+
+# 7j.3 total disagreement → H = ln(N) → H_norm = 1 → tier S
+"$P/bin/mythos-entropy" clear _smoke_ent_s >/dev/null 2>&1 || true
+echo "q" | "$P/bin/mythos-entropy" init _smoke_ent_s - >/dev/null
+for i in 1 2 3 4; do
+  echo "meaning $i" | "$P/bin/mythos-entropy" record _smoke_ent_s - --cluster=c$i >/dev/null
+done
+"$P/bin/mythos-entropy" entropy _smoke_ent_s --json 2>/dev/null \
+  | jq -e '.entropy_normalised == 1 and .tier == "S" and .n_clusters == 4' >/dev/null
+check "entropy: 4 samples / 4 meanings → H_norm=1, tier S" $?
+
+# 7j.4 known-value check: p = 3/5,1/5,1/5 → H = 0.9503 nats, H_norm = 0.5904
+"$P/bin/mythos-entropy" clear _smoke_ent_m >/dev/null 2>&1 || true
+echo "q" | "$P/bin/mythos-entropy" init _smoke_ent_m - >/dev/null
+for i in 1 2 3; do
+  echo "dominant $i" | "$P/bin/mythos-entropy" record _smoke_ent_m - --cluster=c1 >/dev/null
+done
+echo "other" | "$P/bin/mythos-entropy" record _smoke_ent_m - --cluster=c2 >/dev/null
+echo "third" | "$P/bin/mythos-entropy" record _smoke_ent_m - --cluster=c3 >/dev/null
+"$P/bin/mythos-entropy" entropy _smoke_ent_m --json 2>/dev/null \
+  | jq -e '(.entropy_nats - 0.9503 | fabs) < 0.001
+           and (.entropy_normalised - 0.5904 | fabs) < 0.001
+           and .tier == "C"' >/dev/null
+check "entropy: Shannon value matches hand-computed 0.9503 nats (tier C)" $?
+
+# 7j.5 dominant-cluster share is reported
+"$P/bin/mythos-entropy" entropy _smoke_ent_m --json 2>/dev/null \
+  | jq -e '.dominant_cluster_share == 0.6' >/dev/null
+check "entropy: dominant_cluster_share = 0.6" $?
+
+# 7j.6 REFUSES to compute on partially-clustered data (exit 65).
+# Silently lumping unjudged samples together would understate entropy and
+# inflate confidence — the precise error this primitive exists to prevent.
+"$P/bin/mythos-entropy" clear _smoke_ent_u >/dev/null 2>&1 || true
+echo "q" | "$P/bin/mythos-entropy" init _smoke_ent_u - >/dev/null
+echo "unassigned" | "$P/bin/mythos-entropy" record _smoke_ent_u - >/dev/null
+"$P/bin/mythos-entropy" entropy _smoke_ent_u >/dev/null 2>&1
+[ $? -eq 65 ]
+check "entropy refuses to compute while samples are unclustered (exit 65)" $?
+
+# 7j.7 pending lists exactly the unclustered samples
+n=$("$P/bin/mythos-entropy" pending _smoke_ent_u 2>/dev/null | grep -c '^  \[1\]')
+[ "$n" -eq 1 ]
+check "entropy pending lists the unclustered sample" $?
+
+# 7j.8 cluster assignment unblocks the computation
+"$P/bin/mythos-entropy" cluster _smoke_ent_u 1 c1 >/dev/null 2>&1
+"$P/bin/mythos-entropy" entropy _smoke_ent_u >/dev/null 2>&1
+check "entropy computes once every sample is clustered" $?
+
+# 7j.9 from-sc imports an SC run and pre-clusters by exact match.
+# mythos-sc has no `clear`, and its traces are append-only on the blackboard,
+# so drop them first or repeated self-test runs accumulate traces.
+rm -f "$P/.claude/state/blackboard/sc-_smoke_ent_sc-"*.jsonl 2>/dev/null
+"$P/bin/mythos-sc" init _smoke_ent_sc "which store?" >/dev/null 2>&1
+for a in "Postgres" "postgres" "Redis"; do
+  echo "trace" | "$P/bin/mythos-sc" record _smoke_ent_sc - "$a" >/dev/null 2>&1
+done
+"$P/bin/mythos-entropy" clear _smoke_ent_imp >/dev/null 2>&1 || true
+"$P/bin/mythos-entropy" from-sc _smoke_ent_sc _smoke_ent_imp >/dev/null 2>&1
+"$P/bin/mythos-entropy" show _smoke_ent_imp 2>/dev/null \
+  | jq -e '.samples | length == 3' >/dev/null
+check "entropy from-sc imports 3 SC answers" $?
+# "Postgres" and "postgres" normalise to one cluster → 2 meanings, not 3
+"$P/bin/mythos-entropy" entropy _smoke_ent_imp --json 2>/dev/null \
+  | jq -e '.n_clusters == 2' >/dev/null
+check "entropy from-sc pre-clusters case-variants into one meaning" $?
+
+# 7j.10 invalid task-id rejected
+echo "q" | "$P/bin/mythos-entropy" init "bad name" - >/dev/null 2>&1
+[ $? -eq 64 ]; check "entropy rejects task-id with space (exit 64)" $?
+
+# 7j.11 operating on an uninitialised run fails cleanly
+"$P/bin/mythos-entropy" entropy _smoke_ent_nonexistent >/dev/null 2>&1
+[ $? -eq 65 ]; check "entropy on missing run → exit 65" $?
+
+# 7j.12 cleanup
+for t in _smoke_ent_c _smoke_ent_s _smoke_ent_m _smoke_ent_u _smoke_ent_imp; do
+  "$P/bin/mythos-entropy" clear "$t" >/dev/null 2>&1
+done
+[ ! -f "$P/.claude/state/entropy/_smoke_ent_c.json" ]
+check "entropy clear removes state" $?
+
+section "MCTS tree search (v6.2)"
+
+# 7l.1 help documents the new surface + cites the papers
+"$P/bin/mythos-tot" help 2>&1 | grep -q 'select' && "$P/bin/mythos-tot" help 2>&1 | grep -q 'backprop'
+check "tot help documents select + backprop" $?
+grep -q "2406.03816" "$P/bin/mythos-tot"
+check "bin/mythos-tot cites ReST-MCTS* arXiv:2406.03816" $?
+
+rm -f "$P/.claude/state/tot/_smoke_mcts.json"
+"$P/bin/mythos-tot" init _smoke_mcts "root goal" >/dev/null
+"$P/bin/mythos-tot" expand _smoke_mcts n1 "branch a" "branch b" "branch c" >/dev/null
+
+# 7l.2 first select returns an unvisited child (infinite exploration term)
+"$P/bin/mythos-tot" select _smoke_mcts 2>/dev/null \
+  | jq -e '.visits == 0 and .depth == 1' >/dev/null
+check "tot select returns an unvisited child first" $?
+
+# 7l.3 backprop walks child → root, incrementing every node on the path
+"$P/bin/mythos-tot" backprop _smoke_mcts n2 30 >/dev/null 2>&1
+python3 -c "
+import json,sys
+d=json.load(open('$P/.claude/state/tot/_smoke_mcts.json'))['nodes']
+sys.exit(0 if d['n2']['visits']==1 and d['n1']['visits']==1
+              and abs(d['n1']['value_sum']-0.3)<1e-9 else 1)"
+check "tot backprop increments visits + value_sum up to the root" $?
+
+# 7l.4 siblings are all tried once before the tree deepens
+"$P/bin/mythos-tot" select _smoke_mcts 2>/dev/null | jq -e '.select == "n3"' >/dev/null
+check "tot select tries an unvisited sibling before deepening" $?
+
+# 7l.5 once all siblings are visited, UCT exploits the best mean value
+"$P/bin/mythos-tot" backprop _smoke_mcts n3 90 >/dev/null 2>&1
+"$P/bin/mythos-tot" backprop _smoke_mcts n4 50 >/dev/null 2>&1
+"$P/bin/mythos-tot" select _smoke_mcts 2>/dev/null \
+  | jq -e '.select == "n3" and .mean_value == 0.9' >/dev/null
+check "tot select exploits the highest-value branch once all are visited" $?
+
+# 7l.6 robust child = most visits, NOT best mean (standard MCTS answer criterion)
+"$P/bin/mythos-tot" backprop _smoke_mcts n4 10 >/dev/null 2>&1   # n4 → 2 visits
+"$P/bin/mythos-tot" best _smoke_mcts --robust 2>/dev/null \
+  | jq -e '.best == "n4" and .criterion == "robust-child" and .visits == 2' >/dev/null
+check "tot best --robust picks the most-visited child, not the best mean" $?
+
+# 7l.7 score-based best still works untouched (backward compatibility)
+"$P/bin/mythos-tot" score _smoke_mcts n2 95 >/dev/null 2>&1
+"$P/bin/mythos-tot" best _smoke_mcts 2>/dev/null | jq -e '.best == "n2" and .score == 95' >/dev/null
+check "tot best (score-based) unchanged by the MCTS addition" $?
+
+# 7l.8 reward is validated
+"$P/bin/mythos-tot" backprop _smoke_mcts n2 150 >/dev/null 2>&1
+[ $? -eq 64 ]; check "tot backprop rejects reward > 100 (exit 64)" $?
+"$P/bin/mythos-tot" backprop _smoke_mcts nonexistent 50 >/dev/null 2>&1
+[ $? -eq 65 ]; check "tot backprop on unknown node → exit 65" $?
+rm -f "$P/.claude/state/tot/_smoke_mcts.json"
+
+# 7l.9 the router surfaces the v6.2 primitives on the phrasings that need them
+r_out=$(printf '{"prompt":"are you sure this is safe?"}' | bash "$P/hooks/smart-router.sh" 2>/dev/null)
+echo "$r_out" | grep -q 'semantic-entropy'
+check "smart-router routes uncertainty phrasing → semantic-entropy" $?
+r_out=$(printf '{"prompt":"which is better, redis or postgres?"}' | bash "$P/hooks/smart-router.sh" 2>/dev/null)
+echo "$r_out" | grep -q 'judge-bias'
+check "smart-router routes A-vs-B phrasing → judge-bias" $?
+
+section "Doc/code consistency (v6.2)"
+
+# The README's headline counts drifted for two releases (it advertised 274
+# tests / 18 CLIs / 20 skills while the repo shipped 309 / 20 / 22). Numbers in
+# prose rot silently; these checks make them fail loudly instead.
+#
+# The self-test COUNT itself is deliberately not asserted here — it would be
+# self-referential, since adding a check changes the number it must match.
+# CI asserts that one against the actual run.
+readme_count() { # $1 = unit label as it appears in README → the number before it
+  grep -oE "[0-9]+ $1" "$P/README.md" | head -1 | grep -oE '^[0-9]+'
+}
+
+n_cli=$(ls "$P"/bin/mythos-* 2>/dev/null | wc -l | tr -d ' ')
+[ "$(readme_count 'native CLIs')" = "$n_cli" ]
+check "README advertises the real CLI count ($n_cli)" $?
+
+n_skill=$(ls "$P"/skills/*.md 2>/dev/null | wc -l | tr -d ' ')
+[ "$(readme_count 'skills')" = "$n_skill" ]
+check "README advertises the real skill count ($n_skill)" $?
+
+n_hook=$(ls "$P"/hooks/*.sh 2>/dev/null | wc -l | tr -d ' ')
+[ "$(readme_count 'hooks')" = "$n_hook" ]
+check "README advertises the real hook count ($n_hook)" $?
+
+n_cmd=$(ls "$P"/.claude/commands/*.md 2>/dev/null | wc -l | tr -d ' ')
+[ "$(readme_count 'commands')" = "$n_cmd" ]
+check "README advertises the real command count ($n_cmd)" $?
+
+n_agent=$(ls "$P"/.claude/agents/*.md 2>/dev/null | wc -l | tr -d ' ')
+[ "$(readme_count 'subagents')" = "$n_agent" ]
+check "README advertises the real subagent count ($n_agent)" $?
+
+n_paper=$(python3 -c "import json;print(len(json.load(open('$P/.claude/memory/citations.json'))))" 2>/dev/null)
+[ "$(readme_count 'papers verified')" = "$n_paper" ]
+check "README advertises the real verified-paper count ($n_paper)" $?
+
+# Every CLI must be documented in the README's CLI table, or it is invisible.
+missing_cli=""
+for f in "$P"/bin/mythos-*; do
+  b=$(basename "$f")
+  grep -q "bin/$b" "$P/README.md" || missing_cli="$missing_cli $b"
+done
+[ -z "$missing_cli" ]
+check "every bin/mythos-* CLI appears in README${missing_cli:+ — missing:$missing_cli}" $?
+
+# Every slash command must have a backing definition file.
+missing_cmd=""
+for c in entropy judge cove sc reflexion bestofn critique diagnose; do
+  [ -f "$P/.claude/commands/$c.md" ] || missing_cmd="$missing_cmd /$c"
+done
+[ -z "$missing_cmd" ]
+check "core slash commands all have definitions${missing_cmd:+ — missing:$missing_cmd}" $?
+
+section "Judge debiasing (v6.2)"
+
+# 7k.1 binary + docs
+[ -x "$P/bin/mythos-judge" ]; check "+x:    bin/mythos-judge" $?
+[ -f "$P/skills/judge-bias.md" ]; check "skills/judge-bias.md exists" $?
+[ -f "$P/.claude/commands/judge.md" ]; check ".claude/commands/judge.md exists" $?
+grep -q "2306.05685" "$P/skills/judge-bias.md"
+check "skills/judge-bias.md cites arXiv:2306.05685 (position bias)" $?
+grep -q "2404.13076" "$P/skills/judge-bias.md"
+check "skills/judge-bias.md cites arXiv:2404.13076 (self-preference)" $?
+
+jsetup() { # $1 = task — fresh 2-candidate run
+  "$P/bin/mythos-judge" clear "$1" >/dev/null 2>&1 || true
+  echo "which key type?" | "$P/bin/mythos-judge" init "$1" - >/dev/null
+  printf 'Use UUIDv7 because it preserves index locality.\n' \
+    | "$P/bin/mythos-judge" add "$1" - --author=implementer >/dev/null
+  printf 'Use bigserial instead.\n' \
+    | "$P/bin/mythos-judge" add "$1" - --author=reviewer >/dev/null
+}
+
+# 7k.2 authorship is recorded but NEVER shown to the judge
+jsetup _smoke_j
+"$P/bin/mythos-judge" prompt _smoke_j --order=forward 2>/dev/null | grep -qE 'implementer|reviewer'
+[ $? -ne 0 ]
+check "judge prompt never leaks candidate authorship" $?
+
+# 7k.3 reverse pass remaps labels: presented A is the second candidate
+"$P/bin/mythos-judge" prompt _smoke_j --order=reverse 2>/dev/null \
+  | grep -A2 '^## Candidate A' | grep -q 'bigserial'
+check "judge reverse pass presents candidate B first as 'A'" $?
+
+# 7k.4 a third candidate is refused (pairwise control is defined for a pair)
+printf 'third\n' | "$P/bin/mythos-judge" add _smoke_j - --author=x >/dev/null 2>&1
+[ $? -eq 64 ]; check "judge refuses a third candidate (exit 64)" $?
+
+# 7k.5 --author is mandatory (self-preference check depends on it)
+"$P/bin/mythos-judge" clear _smoke_j_noauth >/dev/null 2>&1 || true
+echo "q" | "$P/bin/mythos-judge" init _smoke_j_noauth - >/dev/null
+printf 'x\n' | "$P/bin/mythos-judge" add _smoke_j_noauth - >/dev/null 2>&1
+[ $? -eq 64 ]; check "judge requires --author (exit 64)" $?
+
+# 7k.6 resolve REFUSES on a single order — the contaminated measurement
+"$P/bin/mythos-judge" verdict _smoke_j --order=forward --winner=A >/dev/null
+"$P/bin/mythos-judge" resolve _smoke_j --judge=tester >/dev/null 2>&1
+[ $? -eq 65 ]; check "judge resolve refuses with only one order (exit 65)" $?
+
+# 7k.7 agreeing orders → decided, tier D.
+# forward 'A' and reverse 'B' both denote candidate A (labels are remapped).
+"$P/bin/mythos-judge" verdict _smoke_j --order=reverse --winner=B >/dev/null
+"$P/bin/mythos-judge" resolve _smoke_j --judge=tester --json 2>/dev/null \
+  | jq -e '.outcome=="decided" and .winner=="A" and .tier=="D"
+           and .order_agreement==true' >/dev/null
+check "judge: both orders agree → decided, tier D" $?
+
+# 7k.8 disagreeing orders → inconclusive, NOT a tie-break
+jsetup _smoke_j_pos
+"$P/bin/mythos-judge" verdict _smoke_j_pos --order=forward --winner=A >/dev/null
+"$P/bin/mythos-judge" verdict _smoke_j_pos --order=reverse --winner=A >/dev/null
+"$P/bin/mythos-judge" resolve _smoke_j_pos --judge=tester --json 2>/dev/null \
+  | jq -e '.outcome=="inconclusive" and .winner==null and .tier=="C"
+           and (.warnings|map(test("POSITION BIAS"))|any)' >/dev/null
+check "judge: order disagreement → inconclusive + POSITION BIAS warning" $?
+
+# 7k.9 self-preference: judge authored the winner → tier capped at C
+jsetup _smoke_j_self
+"$P/bin/mythos-judge" verdict _smoke_j_self --order=forward --winner=A >/dev/null
+"$P/bin/mythos-judge" verdict _smoke_j_self --order=reverse --winner=B >/dev/null
+"$P/bin/mythos-judge" resolve _smoke_j_self --judge=implementer --json 2>/dev/null \
+  | jq -e '.outcome=="decided" and .tier=="C"
+           and (.warnings|map(test("SELF-PREFERENCE"))|any)' >/dev/null
+check "judge: judge authored winner → tier C + SELF-PREFERENCE warning" $?
+
+# 7k.10 verbosity ratio is surfaced
+"$P/bin/mythos-judge" resolve _smoke_j --judge=tester --json 2>/dev/null \
+  | jq -e '(.warnings|map(test("VERBOSITY"))|any)' >/dev/null
+check "judge: verbosity ratio warning surfaced" $?
+
+# 7k.11 omitting --judge is reported, not silently passed
+"$P/bin/mythos-judge" resolve _smoke_j --json 2>/dev/null \
+  | jq -e '(.warnings|map(test("NO --judge"))|any)' >/dev/null
+check "judge: missing --judge is reported as an unchecked bias" $?
+
+# 7k.12 GVU decorrelation: same actor generates and verifies → tier C
+for s in gen verify update actors; do
+  "$P/bin/mythos-blackboard" clear "gvu-_smoke_gs-$s" >/dev/null 2>&1 || true
+  "$P/bin/mythos-blackboard" clear "gvu-_smoke_gd-$s" >/dev/null 2>&1 || true
+done
+echo '{"diff":"x"}' | "$P/bin/mythos-gvu" record-generation _smoke_gs - --generator=implementer >/dev/null
+"$P/bin/mythos-gvu" record-verification _smoke_gs pass "fine" --verifier=implementer >/dev/null
+"$P/bin/mythos-gvu" commit-update _smoke_gs >/dev/null 2>&1
+"$P/bin/mythos-blackboard" read gvu-_smoke_gs-update 2>/dev/null \
+  | jq -e '.payload.tier=="C" and .payload.decorrelated=="no"' >/dev/null
+check "gvu: self-judging (generator==verifier) → tier C" $?
+
+# 7k.13 GVU decorrelation: distinct actors → tier D preserved
+echo '{"diff":"y"}' | "$P/bin/mythos-gvu" record-generation _smoke_gd - --generator=implementer >/dev/null
+"$P/bin/mythos-gvu" record-verification _smoke_gd pass "fine" --verifier=reviewer >/dev/null
+"$P/bin/mythos-gvu" commit-update _smoke_gd >/dev/null 2>&1
+"$P/bin/mythos-blackboard" read gvu-_smoke_gd-update 2>/dev/null \
+  | jq -e '.payload.tier=="D" and .payload.decorrelated=="yes"' >/dev/null
+check "gvu: independent verifier → tier D, decorrelated=yes" $?
+
+# 7k.14 GVU stays backward compatible when the flags are omitted
+"$P/bin/mythos-blackboard" clear gvu-_smoke_gl-gen >/dev/null 2>&1 || true
+"$P/bin/mythos-blackboard" clear gvu-_smoke_gl-verify >/dev/null 2>&1 || true
+"$P/bin/mythos-blackboard" clear gvu-_smoke_gl-update >/dev/null 2>&1 || true
+echo '{"diff":"z"}' | "$P/bin/mythos-gvu" record-generation _smoke_gl - >/dev/null
+"$P/bin/mythos-gvu" record-verification _smoke_gl pass "legacy reason" >/dev/null
+"$P/bin/mythos-gvu" commit-update _smoke_gl >/dev/null 2>&1
+"$P/bin/mythos-blackboard" read gvu-_smoke_gl-update 2>/dev/null \
+  | jq -e '.payload.verdict=="pass" and .payload.reason=="legacy reason"
+           and .payload.decorrelated=="unknown"' >/dev/null
+check "gvu: legacy call without actor flags still works (decorrelated=unknown)" $?
+
+# 7k.15 cleanup
+for t in _smoke_j _smoke_j_pos _smoke_j_self _smoke_j_noauth; do
+  "$P/bin/mythos-judge" clear "$t" >/dev/null 2>&1
+done
+[ ! -f "$P/.claude/state/judge/_smoke_j.json" ]
+check "judge clear removes state" $?
+
+section "Citation integrity (v6.2)"
+
+# 7i.1 binary exists + executable
+[ -x "$P/bin/mythos-citecheck" ]; check "+x:    bin/mythos-citecheck" $?
+
+# 7i.2 the committed ground-truth cache is present and non-trivial
+[ -f "$P/.claude/memory/citations.json" ]
+check "citations.json ground-truth cache exists" $?
+python3 -c "import json,sys; d=json.load(open('$P/.claude/memory/citations.json')); sys.exit(0 if len(d)>=15 else 1)" 2>/dev/null
+check "citations.json holds >= 15 verified papers" $?
+
+# 7i.3 every cached record carries a title and at least one author
+python3 -c "
+import json,sys
+d=json.load(open('$P/.claude/memory/citations.json'))
+sys.exit(0 if all(r.get('title') and r.get('authors') for r in d.values()) else 1)" 2>/dev/null
+check "every cached paper has title + authors" $?
+
+# 7i.4 THE LOAD-BEARING CHECK — no citation in the repo contradicts arXiv.
+# Runs offline against the committed cache, so CI is deterministic.
+"$P/bin/mythos-citecheck" verify --offline >/dev/null 2>&1
+check "every arXiv citation in the repo matches arXiv ground truth" $?
+
+# 7i.5 the checker actually detects a fabricated title (negative control).
+# A verifier that never fires proves nothing — so we prove it fires.
+#
+# The bogus citation is assembled at runtime, never written literally here:
+# this file is itself inside the scan path, so a literal "<title>, arXiv:<id>"
+# on one line would make the self-test fail its own citation check.
+probe="$P/_citecheck_selftest_probe.md"
+probe_id='2203.11171'
+probe_title='A Totally Invented Paper About Nothing'
+printf 'Bogus: Smith et al., "%s", arXiv:%s.\n' "$probe_title" "$probe_id" > "$probe"
+"$P/bin/mythos-citecheck" verify --offline >/dev/null 2>&1
+rc=$?
+rm -f "$probe"
+[ "$rc" -eq 1 ]
+check "citecheck detects a fabricated title/author (negative control)" $?
+
+# 7i.6 section references must NOT be mistaken for title claims
+probe="$P/_citecheck_selftest_probe.md"
+printf 'See arXiv:%s \302\247"open challenges" for the failure taxonomy.\n' '2601.12560' > "$probe"
+"$P/bin/mythos-citecheck" verify --offline >/dev/null 2>&1
+rc=$?
+rm -f "$probe"
+[ "$rc" -eq 0 ]
+check "citecheck does not flag §section refs as title claims" $?
+
+# 7i.6b author matching must not assume "surname is the last token".
+# arXiv lists e.g. "Arunkumar V" (trailing patronymic initial), so a
+# last-token rule would reject the correct citation "Arunkumar et al."
+probe="$P/_citecheck_selftest_probe.md"
+printf 'Ref: Arunkumar et al., arXiv:%s.\n' '2601.12560' > "$probe"
+"$P/bin/mythos-citecheck" verify --offline >/dev/null 2>&1
+rc=$?
+rm -f "$probe"
+[ "$rc" -eq 0 ]
+check "citecheck accepts a valid author whose name ends in an initial" $?
+
+# 7i.7 --json emits a parseable report
+"$P/bin/mythos-citecheck" verify --offline --json 2>/dev/null \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); sys.exit(0 if d['ok'] and d['unique_ids']>0 else 1)"
+check "citecheck --json emits a valid report" $?
+
+# 7i.8 help cites the failure mode it defends against
+"$P/bin/mythos-citecheck" help 2>/dev/null | grep -q 'title-mismatch'
+check "citecheck help documents the title-mismatch failure mode" $?
+
+# 7i.9 PAPERS.md no longer carries the two fabricated titles (regression lock)
+! grep -q "Variance Inequality for Generator-Verifier-Updater" "$P/PAPERS.md"
+check "PAPERS.md: fabricated GVU title removed" $?
+! grep -q "On the Open Challenges of Tool-Using LLMs" "$P/PAPERS.md"
+check "PAPERS.md: fabricated tool-hallucination title removed" $?
+
+# 7i.10 Tree-of-Thoughts is attributed to its primary source
+grep -q "2305.10601" "$P/skills/tot.md"
+check "skills/tot.md cites ToT primary source arXiv:2305.10601" $?
+grep -q "2305.10601" "$P/bin/mythos-tot"
+check "bin/mythos-tot cites ToT primary source arXiv:2305.10601" $?
+
 # ─── 8. Summary ───────────────────────────────────────────────────────────────
 TOTAL=$((PASS+FAIL))
 printf '\n──────────────────────────────────────\n'

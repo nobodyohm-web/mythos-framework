@@ -1,0 +1,300 @@
+#!/usr/bin/env bash
+# mythos-entropy — Semantic entropy: measure confabulation risk, don't declare it.
+#
+# Implements the discrete semantic entropy estimator from Farquhar, Kossen,
+# Kuhn & Gal, "Detecting hallucinations in large language models using semantic
+# entropy", Nature 630:625-630 (2024), doi:10.1038/s41586-024-07421-0.
+#
+# Why this exists in Mythos: the E/D/C/S tier on every claim is currently
+# SELF-DECLARED by the model that produced the claim. That is precisely the
+# correlated-noise failure the framework attacks everywhere else (see GVU).
+# Semantic entropy replaces the self-report with a measurement.
+#
+# The method, in three steps:
+#   1. Sample N answers to the SAME question at temperature > 0.
+#   2. Group them into semantic equivalence classes — two answers share a
+#      cluster iff they bidirectionally entail each other ("42" and "the
+#      answer is 42" are ONE meaning; "42" and "43" are two).
+#   3. H = -Σ p(c)·ln p(c) over clusters, p(c) = |c|/N.
+#      Low H  → the model means one thing → the claim is stable.
+#      High H → the model means many things → likely confabulation.
+#
+# This is the DISCRETE variant, which the paper gives for black-box models
+# with no token log-probs — exactly our case behind an API.
+#
+# Distinct from bin/mythos-sc: Self-Consistency majority-votes over EXACT
+# string matches and returns a winner. Semantic entropy clusters by MEANING
+# and returns an uncertainty measure. Same samples, two different signals —
+# hence `from-sc`, which reuses an existing SC run.
+#
+# Subcommands:
+#   init    <task-id> <question-file|->        # open a run
+#   record  <task-id> <sample-file|-> [--cluster=ID]
+#                                              # add one sampled answer
+#   cluster <task-id> <sample-id> <cluster-id> # assign a sample to a meaning
+#   pending <task-id>                          # samples still unclustered
+#   entropy <task-id> [--json]                 # H, normalised H, suggested tier
+#   from-sc <sc-task-id> <task-id>             # import an SC run, pre-clustered
+#   status  <task-id>                          # human-readable progress
+#   show    <task-id>                          # full JSON state
+#   clear   <task-id>                          # remove state (testing only)
+#
+# This is a STATE MACHINE. The CALLER samples the N answers and judges
+# semantic equivalence (that judgement is an NLI task; Mythos does not ship
+# a model). Mythos stores, computes, and refuses to guess.
+#
+# Tier mapping (normalised entropy → epistemic tier). `[C]` — this threshold
+# table is a Mythos heuristic, NOT a result from the paper. The paper reports
+# AUROC for hallucination detection; it does not prescribe cut-points.
+#   H_norm <= 0.25  → D   one dominant meaning
+#   H_norm <= 0.60  → C   meanings compete — verify before relying on it
+#   H_norm >  0.60  → S   high confabulation risk — do not ship on this alone
+#
+# Exit: 0 ok · 64 usage · 65 missing/incomplete state · 3 missing dependency
+set -uo pipefail
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
+. "$PROJECT_DIR/hooks/_lib.sh"
+ENT_DIR="$PROJECT_DIR/.claude/state/entropy"
+mkdir -p "$ENT_DIR"
+
+usage() { sed -n '2,52p' "$0" >&2; exit 64; }
+print_help() { sed -n '2,52p' "$0"; }
+
+mythos_has python3 || { echo "❌ python3 required" >&2; exit 3; }
+
+validate_task() {
+  local t="$1"
+  case "$t" in
+    ""|*[!A-Za-z0-9._-]*) echo "❌ invalid task-id (chars): $t" >&2; exit 64 ;;
+  esac
+  [ "${#t}" -gt 64 ] && { echo "❌ task-id > 64 chars" >&2; exit 64; }
+  return 0
+}
+
+state_file() { printf '%s/%s.json' "$ENT_DIR" "$1"; }
+
+require_state() {
+  [ -f "$(state_file "$1")" ] || {
+    echo "❌ no entropy run '$1' — call 'init' first" >&2; exit 65; }
+}
+
+read_payload() {
+  if [ "$1" = "-" ]; then cat; else
+    [ -f "$1" ] || { echo "❌ no such file: $1" >&2; exit 1; }
+    cat "$1"
+  fi
+}
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  init)
+    task="${1:-}"; src="${2:-}"
+    [ -z "$task" ] || [ -z "$src" ] && usage
+    validate_task "$task"
+    q="$(read_payload "$src")"
+    # The question travels as argv: stdin belongs to the heredoc program.
+    python3 - "$(state_file "$task")" "$task" "$q" "$(mythos_ts)" <<'PY'
+import json, sys
+path, task, q, ts = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+json.dump({'task': task, 'question': q, 'samples': [], 'ts': ts},
+          open(path, 'w'), indent=2, ensure_ascii=False)
+PY
+    printf '✓ entropy run %s initialised\n' "$task"
+    ;;
+
+  record)
+    task="${1:-}"; src="${2:-}"; shift 2 2>/dev/null || true
+    [ -z "$task" ] || [ -z "$src" ] && usage
+    validate_task "$task"; require_state "$task"
+    cl=""
+    for a in "$@"; do
+      case "$a" in --cluster=*) cl="${a#--cluster=}" ;; esac
+    done
+    text="$(read_payload "$src")"
+    if ! mythos_lock_acquire "entropy-$task" 5000; then
+      echo "❌ could not acquire lock for entropy-$task (busy)" >&2; exit 75
+    fi
+    trap "mythos_lock_release \"entropy-$task\"" EXIT
+    python3 - "$(state_file "$task")" "$text" "$cl" "$(mythos_ts)" <<'PY'
+import json, sys
+path, text, cl, ts = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+d = json.load(open(path))
+sid = len(d['samples']) + 1
+d['samples'].append({'id': sid, 'text': text, 'cluster': cl or None, 'ts': ts})
+json.dump(d, open(path, 'w'), indent=2, ensure_ascii=False)
+print(f"✓ sample {sid} recorded" + (f" → cluster {cl}" if cl else " (unclustered)"))
+PY
+    mythos_lock_release "entropy-$task"; trap - EXIT
+    ;;
+
+  cluster)
+    task="${1:-}"; sid="${2:-}"; cid="${3:-}"
+    [ -z "$task" ] || [ -z "$sid" ] || [ -z "$cid" ] && usage
+    validate_task "$task"; require_state "$task"
+    case "$sid" in ''|*[!0-9]*) echo "❌ sample-id must be numeric: $sid" >&2; exit 64 ;; esac
+    python3 - "$(state_file "$task")" "$sid" "$cid" <<'PY'
+import json, sys
+path, sid, cid = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+d = json.load(open(path))
+for s in d['samples']:
+    if s['id'] == sid:
+        s['cluster'] = cid
+        json.dump(d, open(path, 'w'), indent=2, ensure_ascii=False)
+        print(f"✓ sample {sid} → cluster {cid}")
+        sys.exit(0)
+print(f"❌ no sample with id {sid}", file=sys.stderr)
+sys.exit(65)
+PY
+    ;;
+
+  pending)
+    task="${1:-}"; [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    python3 - "$(state_file "$task")" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+todo = [s for s in d['samples'] if not s.get('cluster')]
+if not todo:
+    print("✓ all samples clustered")
+    sys.exit(0)
+print(f"{len(todo)} sample(s) awaiting a semantic cluster:\n")
+for s in todo:
+    body = s['text'].strip().replace('\n', ' ')
+    print(f"  [{s['id']}] {body[:160]}{'…' if len(body) > 160 else ''}")
+print("\nAssign with: mythos-entropy cluster <task> <sample-id> <cluster-id>")
+print("Two samples share a cluster iff they bidirectionally entail each other.")
+PY
+    ;;
+
+  entropy)
+    task="${1:-}"; [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    as_json=0
+    for a in "$@"; do [ "$a" = "--json" ] && as_json=1; done
+    python3 - "$(state_file "$task")" "$as_json" "$(mythos_ts)" <<'PY'
+import json, math, sys
+path, as_json, ts = sys.argv[1], sys.argv[2] == '1', sys.argv[3]
+d = json.load(open(path))
+samples = d['samples']
+n = len(samples)
+if n == 0:
+    print("❌ no samples recorded", file=sys.stderr); sys.exit(65)
+unclustered = [s['id'] for s in samples if not s.get('cluster')]
+if unclustered:
+    # Refuse rather than silently treating unclustered samples as one meaning:
+    # that would understate entropy and inflate confidence — the exact error
+    # this tool exists to prevent.
+    print(f"❌ {len(unclustered)} sample(s) unclustered: {unclustered}", file=sys.stderr)
+    print("   run 'pending' and assign every sample before computing entropy.",
+          file=sys.stderr)
+    sys.exit(65)
+
+counts = {}
+for s in samples:
+    counts[s['cluster']] = counts.get(s['cluster'], 0) + 1
+
+# abs() only normalises the -0.0 that a single cluster produces (p=1 → ln 1 = 0);
+# Shannon entropy over a probability distribution is never negative.
+H = abs(-sum((c / n) * math.log(c / n) for c in counts.values()))
+H_max = math.log(n) if n > 1 else 0.0
+H_norm = (H / H_max) if H_max > 0 else 0.0
+
+if H_norm <= 0.25:   tier, verdict = 'D', 'one dominant meaning'
+elif H_norm <= 0.60: tier, verdict = 'C', 'meanings compete — verify before relying on it'
+else:                tier, verdict = 'S', 'high confabulation risk — do not ship on this alone'
+
+largest = max(counts.values())
+out = {
+    'task': d['task'], 'n_samples': n, 'n_clusters': len(counts),
+    'entropy_nats': round(H, 4), 'entropy_max_nats': round(H_max, 4),
+    'entropy_normalised': round(H_norm, 4),
+    'dominant_cluster_share': round(largest / n, 4),
+    'cluster_sizes': dict(sorted(counts.items(), key=lambda kv: -kv[1])),
+    'tier': tier, 'verdict': verdict, 'ts': ts,
+    'method': 'discrete semantic entropy (Farquhar et al., Nature 2024)',
+}
+d['entropy'] = out
+json.dump(d, open(path, 'w'), indent=2, ensure_ascii=False)
+
+if as_json:
+    print(json.dumps(out, indent=2, ensure_ascii=False))
+else:
+    print(f"── semantic entropy: {d['task']} ──")
+    print(f"  samples:      {n}")
+    print(f"  meanings:     {len(counts)}  {dict(sorted(counts.items(), key=lambda kv: -kv[1]))}")
+    print(f"  H:            {H:.4f} nats  (max {H_max:.4f})")
+    print(f"  H normalised: {H_norm:.4f}")
+    print(f"  tier:         [{tier}] — {verdict}")
+PY
+    ;;
+
+  from-sc)
+    sctask="${1:-}"; task="${2:-}"
+    [ -z "$sctask" ] || [ -z "$task" ] && usage
+    validate_task "$sctask"; validate_task "$task"
+    mythos_has jq || { echo "❌ jq required for from-sc" >&2; exit 3; }
+    bb_dir="$PROJECT_DIR/.claude/state/blackboard"
+    files=$(ls "$bb_dir"/sc-"$sctask"-trace-*.jsonl 2>/dev/null || true)
+    [ -z "$files" ] && { echo "❌ no SC traces for '$sctask'" >&2; exit 65; }
+    q=$("$PROJECT_DIR/bin/mythos-blackboard" read "sc-$sctask-meta" 2>/dev/null \
+        | tail -n 1 | jq -r '.payload.question // ""' 2>/dev/null || echo "")
+    tmp="$(mktemp)"
+    while IFS= read -r f; do
+      tail -n 1 "$f" | jq -r '.payload.answer // empty' >> "$tmp"
+    done <<< "$files"
+    python3 - "$(state_file "$task")" "$task" "$q" "$tmp" "$(mythos_ts)" <<'PY'
+import json, sys
+path, task, q, ans_file, ts = sys.argv[1:6]
+answers = [l.rstrip('\n') for l in open(ans_file, encoding='utf-8') if l.strip()]
+# Pre-cluster by exact normalised match. This is a LOWER bound on agreement:
+# distinct strings may still share a meaning, so the caller should merge
+# clusters that bidirectionally entail each other before computing entropy.
+seen, samples = {}, []
+for i, a in enumerate(answers, 1):
+    key = ' '.join(a.lower().split())
+    cid = seen.setdefault(key, f"c{len(seen) + 1}")
+    samples.append({'id': i, 'text': a, 'cluster': cid, 'ts': ts})
+json.dump({'task': task, 'question': q, 'samples': samples, 'ts': ts,
+           'imported_from_sc': True},
+          open(path, 'w'), indent=2, ensure_ascii=False)
+print(f"✓ imported {len(samples)} answer(s) from SC run into '{task}'")
+print(f"  pre-clustered into {len(seen)} exact-match group(s) — MERGE any that")
+print(f"  share a meaning, then run: mythos-entropy entropy {task}")
+PY
+    rm -f "$tmp"
+    ;;
+
+  status)
+    task="${1:-}"; [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    python3 - "$(state_file "$task")" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+s = d['samples']
+clustered = [x for x in s if x.get('cluster')]
+print(f"── entropy status: {d['task']} ──")
+print(f"  question:    {(d.get('question') or '').strip()[:80]}")
+print(f"  samples:     {len(s)}")
+print(f"  clustered:   {len(clustered)}/{len(s)}")
+print(f"  meanings:    {len({x['cluster'] for x in clustered})}")
+e = d.get('entropy')
+print(f"  entropy:     {('[%s] H_norm=%.4f' % (e['tier'], e['entropy_normalised'])) if e else 'not computed'}")
+PY
+    ;;
+
+  show)
+    task="${1:-}"; [ -z "$task" ] && usage
+    validate_task "$task"; require_state "$task"
+    cat "$(state_file "$task")"
+    ;;
+
+  clear)
+    task="${1:-}"; [ -z "$task" ] && usage
+    validate_task "$task"
+    rm -f "$(state_file "$task")"
+    printf '✓ cleared entropy run %s\n' "$task"
+    ;;
+
+  ""|-h|--help|help) print_help ;;
+  *) echo "❌ unknown subcommand: $cmd" >&2; usage ;;
+esac
