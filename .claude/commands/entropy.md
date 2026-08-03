@@ -11,7 +11,7 @@ bin/mythos-entropy init    <task-id> <question|->
 bin/mythos-entropy record  <task-id> <sample|-> [--cluster=ID]
 bin/mythos-entropy cluster <task-id> <sample-id> <cluster-id>
 bin/mythos-entropy pending <task-id>            # samples still unclustered
-bin/mythos-entropy entropy <task-id> [--json]   # H, H_norm, suggested tier
+bin/mythos-entropy entropy <task-id> [--json]   # H (nats), evenness, tier
 bin/mythos-entropy from-sc <sc-task-id> <task-id>
 bin/mythos-entropy status  <task-id>
 bin/mythos-entropy show    <task-id>
@@ -22,7 +22,7 @@ bin/mythos-entropy clear   <task-id>            # testing only
 
 1. **Sample** N ≥ 5 answers to the same question at temperature > 0. Diversity is the signal — sampling at temperature 0 makes the measure meaningless.
 2. **Cluster by meaning**, not by wording. Two answers share a cluster iff they *bidirectionally entail* each other. Judge this in a fresh context; do not anchor on whichever sample you wrote first.
-3. **Compute.** `entropy` returns H, H normalised to [0,1], and a suggested tier.
+3. **Compute.** `entropy` returns H in nats (which decides the tier), `evenness` = H/ln K for interpretation, and the suggested tier. Thresholds are on raw entropy so the tier does not move with the sample count.
 4. **Act on the tier** — that is the whole point. `[S]` means say "I don't know", not "here's my answer, caveated".
 
 ## The contract

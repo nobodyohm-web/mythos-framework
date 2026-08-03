@@ -21,7 +21,8 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 - **Paper:** Shinn, Cassano, Berman, Gopinath, Narasimhan, Yao. *"Reflexion: Language Agents with Verbal Reinforcement Learning"*, arXiv:2303.11366 (2023). NeurIPS 2023.
 - **Mythos implementation:** `bin/mythos-reflexion` + `skills/reflexion.md` + `/reflexion`.
 - **State machine:** `record (per failure) → recall (next attempt) → list → clear`.
-- **Reported gain:** +22% HumanEval pass@1 vs ReAct baseline (paper Table 2), gains also on AlfWorld + HotpotQA.
+- **Reported gain:** 91% pass@1 on HumanEval vs 80% for the previous GPT-4 state of the art (abstract) — an **11-point absolute gain**. Gains also on AlfWorld and HotpotQA. `[E]`
+- **Correction (v6.2):** this line previously read "+22% HumanEval pass@1 vs ReAct baseline (paper Table 2)". The abstract states no 22% figure for HumanEval and the comparison there is against GPT-4, not ReAct. Caught by an adversarial audit; the number was never checked because `mythos-citecheck` validates titles and authors, not quantitative claims.
 - **Why it works:** the model reads its OWN prior failure analysis at the start of attempt N+1. Pure prompting, no weight updates. Fills the cross-attempt gap CoVe (within-attempt) and SC (parallel-sample) leave open.
 
 ### Self-Refine (iterative critique-revise)
@@ -34,7 +35,8 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 - **Paper:** Snell, Lee, Xu, Kumar, *"Scaling LLM Test-Time Compute Optimally Can Be More Effective than Scaling Model Parameters"*, arXiv:2408.03314 (Aug 2024).
 - **Mythos implementation:** `bin/mythos-bestofn` + `skills/best-of-n.md` + `/bestofn`.
 - **State machine:** `init (--difficulty) → record (candidate + score) → choose (highest, with margin → tier)`.
-- **Reported gain:** ~4× efficiency vs naive uniform-N Best-of-N at matched FLOPs. PaLM 2-S with adaptive TTC beats PaLM 2-L (14× larger) on MATH.
+- **Reported gain:** ~4× efficiency vs naive uniform-N Best-of-N at matched FLOPs. Under a FLOPs-matched evaluation, and **only on problems where the smaller base model already attains non-trivial success rates**, test-time compute can outperform a **14× larger model**. `[E]`
+- **Correction (v6.2):** this line previously named "PaLM 2-S" and "PaLM 2-L". The abstract names no model at all, and dropping the non-trivial-success-rate condition overstated the result.
 - **Why it works:** difficulty classification (zero-shot, 1-5) routes compute where it pays off. Difficulty→N: 1→1, 2→2, 3→4, 4→8, 5→16.
 
 ### Semantic Entropy (measured confidence)
@@ -45,7 +47,8 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 - **What it computes:** the discrete estimator `H = -Σ p(c)·ln p(c)` over semantic equivalence classes, where two answers share a class iff they bidirectionally entail each other. This is the variant the paper gives for black-box models with no token log-probs — our case behind an API.
 - **Why it matters here:** the E/D/C/S tier was self-declared by the context that produced the claim — the same correlated-noise failure GVU exists to break, but for *confidence* instead of *verification*. Entropy replaces the self-report with a measurement.
 - **Honest limit `[E]`:** it detects **confabulation** (arbitrary, unstable wrong answers), not falsehood. A model that is confidently and *consistently* wrong scores low entropy. Low entropy means stable, never true.
-- **Tier thresholds are `[C]`:** the H_norm → E/D/C/S cut-points are a Mythos heuristic. The paper reports AUROC and prescribes no thresholds. They are calibration targets for `/calibrate`, not constants.
+- **Tier thresholds are `[C]`:** the cut-points on raw entropy (0.35 / 1.0 nats) are a Mythos heuristic. The paper reports AUROC and prescribes no thresholds. They are calibration targets for `/calibrate`, not constants.
+- **Why raw nats, not a normalised score `[D]`:** v6.2 initially normalised by `ln(n_samples)`. Since `H <= ln(K) <= ln(N)`, that made the score shrink as the sample budget grew — an exact 50/50 split between two contradictory meanings graded `S` at N=2 but `D` ("one dominant meaning") at N=100, so gathering *more* evidence made a maximally-confabulating model look *safer*. Raw entropy is invariant to N. Found by adversarial audit, fixed, and locked down by an invariance test.
 
 ### Generator-Verifier-Updater (GVU)
 - **Paper:** Chojecki, *"Self-Improving AI Agents through Self-Play"*, arXiv:2512.02731 (Dec 2025).

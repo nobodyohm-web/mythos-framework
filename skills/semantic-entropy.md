@@ -27,7 +27,7 @@ Never report low entropy as evidence of correctness. It is evidence of *stabilit
 
 - **The claim is testable.** Run the test. A passing test is `[E]`; entropy is at best `[D]`. Never spend N samples where one test suffices.
 - **N < 4.** Entropy over 2-3 samples is noise. The paper uses ~10; Mythos treats N≥5 as the floor for a `[D]` tier.
-- **Open-ended generation** (prose, code style). "Meaning" is not well-defined over paragraphs — every sample lands in its own cluster and entropy saturates at 1.0 without telling you anything.
+- **Open-ended generation** (prose, code style). "Meaning" is not well-defined over paragraphs — every sample lands in its own cluster and entropy just grows with ln(N) without telling you anything.
 - **You need a winner, not a measure.** That's Self-Consistency (`bin/mythos-sc`).
 
 ## The protocol
@@ -43,9 +43,9 @@ Never report low entropy as evidence of correctness. It is evidence of *stabilit
                                                   qualifier load-bearing? If it
                                                   changes what the reader would
                                                   DO, it is a different meaning.
-3. COMPUTE  H = -Σ p(c)·ln p(c),  p(c) = |c| / N
-            H_norm = H / ln(N)   ∈ [0, 1]
-4. TIER     map H_norm → epistemic tier, then act on it.
+3. COMPUTE  H = -Σ p(c)·ln p(c),  p(c) = |c| / N        ← in nats; drives the tier
+            evenness = H / ln(K)  ∈ [0, 1]              ← interpretation only
+4. TIER     map H (nats) → epistemic tier, then act on it.
 ```
 
 Step 2 is an NLI judgement, and Mythos ships no model — so **you** make it, in a fresh context, without looking at which sample "feels" right. The CLI refuses to compute entropy while any sample is unclustered, because treating unclustered samples as one meaning would understate entropy and inflate confidence.
@@ -54,11 +54,15 @@ Step 2 is an NLI judgement, and Mythos ships no model — so **you** make it, in
 
 This threshold table is a **Mythos heuristic, not a paper result.** The paper reports AUROC for hallucination detection; it prescribes no cut-points. Treat these as calibration targets to be tuned via `/calibrate`, not as established constants.
 
-| H_norm | Tier | Meaning | What to do |
-|--------|------|---------|-----------|
-| ≤ 0.25 | `[D]` | One dominant meaning | Proceed; still label it derived, not established |
-| ≤ 0.60 | `[C]` | Meanings compete | Verify before relying on it — spike, test, or ask |
-| > 0.60 | `[S]` | High confabulation risk | **Do not ship on this alone.** Say "I don't know." |
+| H (nats) | Tier | Meaning | What to do |
+|----------|------|---------|-----------|
+| ≤ 0.35 | `[D]` | One meaning dominates | Proceed; still label it derived, not established |
+| ≤ 1.0  | `[C]` | Meanings compete | Verify before relying on it — spike, test, or ask |
+| > 1.0  | `[S]` | High confabulation risk | **Do not ship on this alone.** Say "I don't know." |
+
+Reference points: 90/10 → 0.325 · 50/50 → 0.693 · three equiprobable → 1.099.
+
+**Thresholds are on RAW entropy, deliberately.** v6.2 first normalised by `ln(N_samples)`; because `H ≤ ln(K) ≤ ln(N)`, that made the score shrink as the sample budget grew — a 50/50 split between two contradictory meanings graded `S` at N=2 but `D` at N=100, so collecting *more* evidence made a maximally-confabulating model look *safer*. Raw entropy is invariant to N. `evenness` (H / ln K) is still reported, for interpretation only.
 
 ## How Mythos uses it
 
@@ -69,7 +73,7 @@ bin/mythos-entropy init    <task> <question|->
 bin/mythos-entropy record  <task> <sample|-> [--cluster=ID]
 bin/mythos-entropy cluster <task> <sample-id> <cluster-id>
 bin/mythos-entropy pending <task>            # what still needs judging
-bin/mythos-entropy entropy <task> [--json]   # H, H_norm, tier
+bin/mythos-entropy entropy <task> [--json]   # H (nats), evenness, tier
 bin/mythos-entropy from-sc <sc-task> <task>  # reuse an existing /sc run
 ```
 
@@ -77,10 +81,10 @@ bin/mythos-entropy from-sc <sc-task> <task>  # reuse an existing /sc run
 
 | Pair with | Why |
 |-----------|-----|
-| **Self-Consistency** (`/sc`) | SC gives you the *winner*; entropy gives you *how much to trust it*. A winner at 40% agreement and H_norm 0.8 is a coin flip wearing a confident face. Run `from-sc` — no extra sampling cost. |
+| **Self-Consistency** (`/sc`) | SC gives you the *winner*; entropy gives you *how much to trust it*. A winner at 40% agreement and H near 1 nat is a coin flip wearing a confident face. Run `from-sc` — no extra sampling cost. |
 | **CoVe** (`/cove`) | High entropy is the trigger to *spend* CoVe. Low entropy → skip it, save the tokens. |
 | **GVU** (`skills/gvu.md`) | GVU decorrelates the verifier; entropy decorrelates the confidence. Together they cover both halves of the self-judging problem. |
-| **Best-of-N** (`/bestofn`) | Entropy is a difficulty signal: high H_norm on a first probe justifies routing to a larger N. |
+| **Best-of-N** (`/bestofn`) | Entropy is a difficulty signal: high H on a first probe justifies routing to a larger N. |
 | **Blackboard** | Write the entropy verdict with its measured tier, so downstream agents inherit a *measured* confidence instead of a rumoured one. |
 
 ## Failure modes this prevents

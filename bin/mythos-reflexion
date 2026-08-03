@@ -5,7 +5,8 @@
 # (arXiv:2303.11366). After a failed attempt, the caller writes a
 # verbal reflection (root cause + what to try next) to disk. Future
 # attempts at the same task recall those reflections and prepend them
-# to the prompt — no weight updates, pure prompting. +22% HumanEval pass@1.
+# to the prompt — no weight updates, pure prompting. 91% vs 80% pass@1 on
+# HumanEval (abstract): an 11-point absolute gain, not 22%.
 #
 # Storage: .claude/memory/reflexion/<task>.jsonl
 # Line shape: {"ts":"...","attempt":N,"outcome":"success|failure|partial",

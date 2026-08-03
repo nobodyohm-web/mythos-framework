@@ -33,7 +33,7 @@
 #                                              # add one sampled answer
 #   cluster <task-id> <sample-id> <cluster-id> # assign a sample to a meaning
 #   pending <task-id>                          # samples still unclustered
-#   entropy <task-id> [--json]                 # H, normalised H, suggested tier
+#   entropy <task-id> [--json]                 # H in nats, evenness, tier
 #   from-sc <sc-task-id> <task-id>             # import an SC run, pre-clustered
 #   status  <task-id>                          # human-readable progress
 #   show    <task-id>                          # full JSON state
@@ -43,12 +43,21 @@
 # semantic equivalence (that judgement is an NLI task; Mythos does not ship
 # a model). Mythos stores, computes, and refuses to guess.
 #
-# Tier mapping (normalised entropy → epistemic tier). `[C]` — this threshold
-# table is a Mythos heuristic, NOT a result from the paper. The paper reports
-# AUROC for hallucination detection; it does not prescribe cut-points.
-#   H_norm <= 0.25  → D   one dominant meaning
-#   H_norm <= 0.60  → C   meanings compete — verify before relying on it
-#   H_norm >  0.60  → S   high confabulation risk — do not ship on this alone
+# Tier mapping — thresholds on RAW entropy in nats. `[C]` — this threshold table
+# is a Mythos heuristic, NOT a result from the paper. The paper reports AUROC
+# for hallucination detection; it does not prescribe cut-points.
+#   H <= 0.35 nats  → D   one meaning dominates
+#   H <= 1.0  nats  → C   meanings compete — verify before relying on it
+#   H >  1.0  nats  → S   high confabulation risk — do not ship on this alone
+#
+# Reference points: 90/10 → 0.325 · 50/50 → 0.693 · three equiprobable → 1.099.
+#
+# The tier is NOT normalised by ln(n_samples). Since H <= ln(K) <= ln(N), such a
+# normaliser shrinks as the sample budget grows: an exact 50/50 split between
+# two contradictory meanings scores 1.0 at N=2 but 0.15 at N=100, so drawing
+# MORE evidence would make a maximally-confabulating model look SAFER. Raw
+# entropy is invariant to N for a fixed distribution. `evenness` (H / ln K) is
+# reported alongside for interpretation, but never decides the tier.
 #
 # Exit: 0 ok · 64 usage · 65 missing/incomplete state · 3 missing dependency
 set -uo pipefail
@@ -57,8 +66,8 @@ PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 ENT_DIR="$PROJECT_DIR/.claude/state/entropy"
 mkdir -p "$ENT_DIR"
 
-usage() { sed -n '2,52p' "$0" >&2; exit 64; }
-print_help() { sed -n '2,52p' "$0"; }
+usage() { sed -n '2,62p' "$0" >&2; exit 64; }
+print_help() { sed -n '2,62p' "$0"; }
 
 mythos_has python3 || { echo "❌ python3 required" >&2; exit 3; }
 
@@ -124,7 +133,11 @@ d['samples'].append({'id': sid, 'text': text, 'cluster': cl or None, 'ts': ts})
 json.dump(d, open(path, 'w'), indent=2, ensure_ascii=False)
 print(f"✓ sample {sid} recorded" + (f" → cluster {cl}" if cl else " (unclustered)"))
 PY
+    # Propagate the heredoc status: an oversized payload or a corrupt state
+    # file makes python fail, and reporting success there loses a sample.
+    rc=$?
     mythos_lock_release "entropy-$task"; trap - EXIT
+    [ "$rc" -ne 0 ] && { echo "❌ sample NOT recorded (python exit $rc)" >&2; exit "$rc"; }
     ;;
 
   cluster)
@@ -132,6 +145,12 @@ PY
     [ -z "$task" ] || [ -z "$sid" ] || [ -z "$cid" ] && usage
     validate_task "$task"; require_state "$task"
     case "$sid" in ''|*[!0-9]*) echo "❌ sample-id must be numeric: $sid" >&2; exit 64 ;; esac
+    # Same read-modify-write as `record`, so it needs the same mutex — without
+    # it a concurrent record/cluster pair loses one of the two writes.
+    if ! mythos_lock_acquire "entropy-$task" 5000; then
+      echo "❌ could not acquire lock for entropy-$task (busy)" >&2; exit 75
+    fi
+    trap "mythos_lock_release \"entropy-$task\"" EXIT
     python3 - "$(state_file "$task")" "$sid" "$cid" <<'PY'
 import json, sys
 path, sid, cid = sys.argv[1], int(sys.argv[2]), sys.argv[3]
@@ -145,6 +164,9 @@ for s in d['samples']:
 print(f"❌ no sample with id {sid}", file=sys.stderr)
 sys.exit(65)
 PY
+    rc=$?
+    mythos_lock_release "entropy-$task"; trap - EXIT
+    exit $rc
     ;;
 
   pending)
@@ -196,18 +218,32 @@ for s in samples:
 # abs() only normalises the -0.0 that a single cluster produces (p=1 → ln 1 = 0);
 # Shannon entropy over a probability distribution is never negative.
 H = abs(-sum((c / n) * math.log(c / n) for c in counts.values()))
-H_max = math.log(n) if n > 1 else 0.0
-H_norm = (H / H_max) if H_max > 0 else 0.0
+k = len(counts)
 
-if H_norm <= 0.25:   tier, verdict = 'D', 'one dominant meaning'
-elif H_norm <= 0.60: tier, verdict = 'C', 'meanings compete — verify before relying on it'
-else:                tier, verdict = 'S', 'high confabulation risk — do not ship on this alone'
+# Evenness (Pielou's J): how uniformly the mass is spread across the meanings
+# ACTUALLY OBSERVED. Reported for interpretation; it does not drive the tier.
+evenness = (H / math.log(k)) if k > 1 else 0.0
+
+# Tiers threshold RAW entropy in nats, which is what Farquhar et al. do.
+#
+# Do NOT normalise by ln(n_samples). H <= ln(K) <= ln(N), so dividing by ln(N)
+# makes the score shrink as the sample budget grows: an exact 50/50 split
+# between two contradictory meanings — maximal binary confabulation, precisely
+# what this tool exists to catch — scores 1.0 at N=2 but 0.15 at N=100. The
+# tier would track how many samples the caller happened to draw rather than how
+# divided the model is, and drawing MORE evidence would look SAFER. Raw entropy
+# is invariant to N for a fixed distribution.
+#
+# Reference points: 90/10 → 0.325 · 50/50 → 0.693 · three equiprobable → 1.099.
+if H <= 0.35:  tier, verdict = 'D', 'one meaning dominates'
+elif H <= 1.0: tier, verdict = 'C', 'meanings compete — verify before relying on it'
+else:          tier, verdict = 'S', 'high confabulation risk — do not ship on this alone'
 
 largest = max(counts.values())
 out = {
-    'task': d['task'], 'n_samples': n, 'n_clusters': len(counts),
-    'entropy_nats': round(H, 4), 'entropy_max_nats': round(H_max, 4),
-    'entropy_normalised': round(H_norm, 4),
+    'task': d['task'], 'n_samples': n, 'n_clusters': k,
+    'entropy_nats': round(H, 4),          # ← the tier is decided on this
+    'evenness': round(evenness, 4),       # ← interpretation only, H / ln(K)
     'dominant_cluster_share': round(largest / n, 4),
     'cluster_sizes': dict(sorted(counts.items(), key=lambda kv: -kv[1])),
     'tier': tier, 'verdict': verdict, 'ts': ts,
@@ -220,11 +256,12 @@ if as_json:
     print(json.dumps(out, indent=2, ensure_ascii=False))
 else:
     print(f"── semantic entropy: {d['task']} ──")
-    print(f"  samples:      {n}")
-    print(f"  meanings:     {len(counts)}  {dict(sorted(counts.items(), key=lambda kv: -kv[1]))}")
-    print(f"  H:            {H:.4f} nats  (max {H_max:.4f})")
-    print(f"  H normalised: {H_norm:.4f}")
-    print(f"  tier:         [{tier}] — {verdict}")
+    print(f"  samples:   {n}")
+    print(f"  meanings:  {k}  {dict(sorted(counts.items(), key=lambda kv: -kv[1]))}")
+    print(f"  dominant:  {largest / n:.1%} of samples")
+    print(f"  H:         {H:.4f} nats   ← tier is decided on this (invariant to N)")
+    print(f"  evenness:  {evenness:.4f}  (H / ln K, interpretation only)")
+    print(f"  tier:      [{tier}] — {verdict}")
 PY
     ;;
 
@@ -278,7 +315,7 @@ print(f"  samples:     {len(s)}")
 print(f"  clustered:   {len(clustered)}/{len(s)}")
 print(f"  meanings:    {len({x['cluster'] for x in clustered})}")
 e = d.get('entropy')
-print(f"  entropy:     {('[%s] H_norm=%.4f' % (e['tier'], e['entropy_normalised'])) if e else 'not computed'}")
+print(f"  entropy:     {('[%s] H=%.4f nats' % (e['tier'], e['entropy_nats'])) if e else 'not computed'}")
 PY
     ;;
 

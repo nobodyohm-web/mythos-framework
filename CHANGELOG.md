@@ -14,6 +14,50 @@ The theme: Mythos claimed rigour in three places where nothing enforced it. This
 - **Tree-of-Thoughts mis-attribution.** `bin/mythos-tot` and `skills/tot.md` cited a 2026 survey as ToT's source. Primary source restored: Yao et al., arXiv:2305.10601. The survey is retained as a secondary reference for architectural placement.
 - **A pseudo-citation** in `specs/deep-evolution-plan-v2.md` formatted a section reference as if it were a paper title.
 
+### Fixed — defects found by an adversarial audit of this very release `[E]`
+
+v6.2 shipped tooling that claims to verify things, so it was audited by five
+independent agents with distinct lenses, each finding required to carry a
+reproducing command, then each finding adversarially refuted before it counted.
+30 raised, 20 survived. The suite was **379/379 green over every one of these**:
+
+- **`bin/mythos-citecheck scan` was dead on arrival.** Escaped double quotes
+  inside a single-quoted shell string made Python raise `SyntaxError` on every
+  invocation. `.github/workflows/ci.yml` calls it under `set -e`, so CI would
+  have gone red on both runners at merge. No check covered `scan` at all.
+- **`bin/mythos-gvu commit-update` had an inverted exit code.** A trailing
+  `[ -n "$warning" ] && printf ...` made the false test the arm's exit status:
+  a clean, decorrelated commit exited **1** while a self-judged one exited **0**
+  — backwards, in a tool `skills/gvu.md` recommends as a pre-merge gate. All
+  four existing checks redirected to `/dev/null` and never read the status.
+- **Semantic entropy graded confabulation as consensus at scale.** The tier was
+  normalised by `ln(n_samples)`; since `H ≤ ln(K) ≤ ln(N)`, the score shrank as
+  the sample budget grew. An exact 50/50 split between two contradictory
+  meanings — maximal binary confabulation, the thing the tool exists to catch —
+  graded `S` at N=2 but `D` **"one dominant meaning"** at N=100, printed
+  directly beside `dominant_cluster_share: 0.5`. Gathering *more* evidence made
+  the model look *safer*. Thresholds now sit on **raw entropy in nats**, as
+  Farquhar et al. do, and an invariance test locks it down.
+- **`bin/mythos-tot best --robust` returned an arbitrary arm on tied visits** —
+  the common case early in a search — because `max()` keeps the first maximum.
+  Ties now break by mean value.
+- **`bin/mythos-entropy` had unlocked read-modify-writes** in `cluster`, and
+  `record` reported success even when the write failed (oversized payload,
+  corrupt state), silently losing a sample. Both fixed; status now propagates.
+- **Two quantitative claims were wrong.** Reflexion was cited as "+22% HumanEval
+  pass@1 vs ReAct (Table 2)" — the abstract reports **91% vs 80%**, an 11-point
+  gain, against GPT-4, not ReAct. Snell et al. was cited as "PaLM 2-S beats
+  PaLM 2-L (14× larger)" — the abstract **names no model**, and the decisive
+  qualifier (*only on problems where the smaller base model already attains
+  non-trivial success rates*) was missing. Both corrected at all call sites.
+
+**The lesson, recorded rather than buried:** `mythos-citecheck` verifies titles
+and authors, not *quantitative claims* — so both bad numbers passed a green
+citation check. And the test suite asserted existence, almost never exit codes
+on the success path, which is why three one-line bugs sat under 379 passing
+checks. v6.2 adds exit-code assertions and an invariance property test; claim-
+level verification remains an open gap, stated here rather than papered over.
+
 ### Added
 - **`bin/mythos-citecheck`** — extracts every `arXiv:NNNN.NNNNN` in the repo together with the title and author asserted beside it, and verifies both against the arXiv API. Title matching uses a stop-word-filtered overlap coefficient (threshold 0.65) so honestly-abbreviated titles pass while unrelated titles score near zero; `§section` references and short terms-of-art are excluded from title matching. Ground truth is cached in `.claude/memory/citations.json` and committed, so CI verifies offline and deterministically. A non-blocking CI step re-checks the cache against live arXiv to catch upstream drift. **The self-test injects a fabricated citation and asserts the checker fires** — a verifier that never fires proves nothing.
 - **`bin/mythos-entropy` + `skills/semantic-entropy.md` + `/entropy`** — discrete semantic entropy (Farquhar, Kossen, Kuhn & Gal, **Nature** 630:625-630, 2024, doi:10.1038/s41586-024-07421-0). Closes the framework's largest epistemic gap: the E/D/C/S tier was **self-declared by the context that produced the claim** — the same correlated-noise failure GVU exists to break, but for confidence rather than verification. Samples are clustered by bidirectional entailment and `H = -Σ p(c)·ln p(c)` is computed over meanings. `from-sc` reuses an existing Self-Consistency run at zero extra sampling cost. **Refuses to compute while any sample is unclustered** (exit 65), because lumping unjudged samples together understates entropy and inflates confidence.
@@ -27,11 +71,11 @@ The theme: Mythos claimed rigour in three places where nothing enforced it. This
 - **Author matching in `citecheck`** compares against any name token rather than the last one. arXiv lists names like "Arunkumar V", where the trailing token is a patronymic initial; a last-token rule rejected the *correct* citation. Single-letter tokens are excluded so an initial can never satisfy the check alone.
 
 ### Stats
-- 379/379 self-tests pass — 70 new checks over v6.1's 309, including two negative controls (a fabricated citation that must be caught, a §section reference that must not be).
-- 21 papers verified against the arXiv API. 3 new CLIs, 3 new skills, 2 new slash commands, 1 CLI upgraded to MCTS, 3 real defects fixed.
+- 387/387 self-tests pass — 78 new checks over v6.1's 309, including two negative controls (a fabricated citation that must be caught, a §section reference that must not be), exit-code assertions on success paths, and a sample-count invariance property.
+- 21 papers verified against the arXiv API. 3 new CLIs, 3 new skills, 2 new slash commands, 1 CLI upgraded to MCTS. 3 pre-existing defects fixed, plus 6 more found by adversarially auditing this release.
 
 ### Honest limits (stated, not buried)
-- The H_norm → tier thresholds are a Mythos heuristic `[C]`, not a paper result. The Nature paper reports AUROC and prescribes no cut-points.
+- The tier thresholds on raw entropy (0.35 / 1.0 nats) are a Mythos heuristic `[C]`, not a paper result. The Nature paper reports AUROC and prescribes no cut-points.
 - Semantic entropy detects **confabulation**, not falsehood. A consistently-wrong model scores low entropy. Low entropy means *stable*, never *true*.
 - Only arXiv IDs are machine-checked. Non-arXiv references (the Nature DOI, books) remain hand-verified.
 - Dual-order judging *detects* position bias; it does not remove it. It converts a silent wrong answer into a visible non-answer.
@@ -40,7 +84,7 @@ The theme: Mythos claimed rigour in three places where nothing enforced it. This
 ## [6.1.0] — 2026-05-21 — Reasoning Revolution
 
 ### Added
-- **Reflexion** — `bin/mythos-reflexion` + `skills/reflexion.md` + `/reflexion`. Cross-attempt episodic memory loop. After a failed attempt, write a verbal reflection; future attempts recall it and prepend to prompt. Implements Shinn et al. NeurIPS 2023 (arXiv:2303.11366). +22% HumanEval pass@1 reported in paper.
+- **Reflexion** — `bin/mythos-reflexion` + `skills/reflexion.md` + `/reflexion`. Cross-attempt episodic memory loop. After a failed attempt, write a verbal reflection; future attempts recall it and prepend to prompt. Implements Shinn et al. NeurIPS 2023 (arXiv:2303.11366). 91% vs 80% pass@1 on HumanEval reported in the paper (an 11-point absolute gain).
 - **Adaptive Best-of-N** — `bin/mythos-bestofn` + `skills/best-of-n.md` + `/bestofn`. Compute-optimal routing: classify difficulty (1-5), sample N candidates accordingly, score with a verifier, pick highest. Implements Snell et al. 2024 (arXiv:2408.03314). 4× efficiency vs naive Best-of-N.
 - **Self-Refine via `--iterations N` on `mythos-cove revise`** — Iterative critique-revise loop with convergence detection (stops when consecutive revisions are identical). Implements Madaan et al. NeurIPS 2023 (arXiv:2303.17651). Backward-compatible: no flag → single-shot behavior unchanged.
 - **Env-var helpers in `hooks/_lib.sh`** — `mythos_session_id` and `mythos_effort` read `$CLAUDE_CODE_SESSION_ID` / `$CLAUDE_EFFORT` exposed by Claude Code 2.x. Safe defaults: empty / "default" if unset.

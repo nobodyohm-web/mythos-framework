@@ -4,7 +4,8 @@
 # Implements the compute-optimal routing from Snell et al. 2024
 # (arXiv:2408.03314, Aug 2024). Difficulty-aware N selection beats
 # naive uniform-N Best-of-N by ~4x at matched FLOPs. A small model with
-# adaptive TTC can beat a 14x larger model on MATH.
+# adaptive TTC can beat a 14x larger model — but only FLOPs-matched, and only
+# on problems where the smaller base model already scores non-trivially.
 #
 # Storage: .claude/state/bestofn/<task>.json  (single JSON object per task)
 # {

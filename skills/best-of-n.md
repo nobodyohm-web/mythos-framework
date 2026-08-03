@@ -18,7 +18,7 @@
 
 ## The protocol — Snell et al. 2024 (arXiv:2408.03314)
 
-The paper's headline result: at **matched FLOPs**, adaptive Best-of-N is ~4× more efficient than naive uniform-N. A smaller model with adaptive TTC can beat a 14× larger model on MATH.
+The paper's headline result: at **matched FLOPs**, adaptive Best-of-N is ~4× more efficient than naive uniform-N. Under a FLOPs-matched evaluation, test-time compute can outperform a **14× larger model** — but the abstract qualifies this to *problems where the smaller base model already attains non-trivial success rates*, and names no specific models. Do not quote the result without that condition: on problems the small model fails outright, extra sampling has nothing to amplify.
 
 ```
 1. CLASSIFY difficulty (1-5 zero-shot prompt: "rate this task's difficulty 1-5")

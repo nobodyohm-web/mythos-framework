@@ -68,7 +68,7 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 | `skills/free-claude-code-assessment.md` | E/D/C/S verdict on "free claude code" projects + OAuth-proxy safety |
 | `skills/chain-of-verification.md` | Auto-self-checking: draft → verification Qs → fresh-context answers → revise (CoVe, arXiv:2309.11495) |
 | `skills/self-consistency.md` | Sample N reasoning paths, majority-vote final answer (arXiv:2203.11171). +17.9% GSM8K |
-| `skills/reflexion.md` | Cross-attempt episodic memory: verbal RL loop. Failed attempts write reflections; next attempts recall them (arXiv:2303.11366). +22% HumanEval |
+| `skills/reflexion.md` | Cross-attempt episodic memory: verbal RL loop. Failed attempts write reflections; next attempts recall them (arXiv:2303.11366). 91% vs 80% pass@1 HumanEval |
 | `skills/best-of-n.md` | Adaptive test-time compute: classify difficulty → route to N parallel samples → score → pick best (Snell, arXiv:2408.03314). 4× efficiency |
 | `skills/semantic-entropy.md` | **Measure** confidence instead of declaring it: sample N, cluster by meaning, compute entropy (Farquhar et al., Nature 630:625-630, 2024). Detects confabulation |
 | `skills/judge-bias.md` | Debias LLM-as-judge: dual-order (position bias, arXiv:2306.05685) + anonymised authorship (self-preference, arXiv:2404.13076) |

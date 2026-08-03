@@ -8,7 +8,7 @@ The single source of truth for whether the framework is working.
 
 | Version | Checks | Pass | Date |
 |---------|--------|------|------|
-| 6.2.0 | 379 | **379 (100%)** | 2026-08-03 |
+| 6.2.0 | 387 | **387 (100%)** | 2026-08-03 |
 | 6.1.0 | 309 | 309 (100%) | 2026-05-21 |
 | 6.0.0 | 274 | 274 (100%) | 2026-05-21 |
 | 5.5.0 | 251 | 251 (100%) | 2026-05-20 |
@@ -18,7 +18,7 @@ The single source of truth for whether the framework is working.
 **Reproduce:**
 ```bash
 bash hooks/test-mythos.sh
-# → ✓ ALL CLEAR — 379/379 checks passed
+# → ✓ ALL CLEAR — 387/387 checks passed
 ```
 
 Tests cover: file layout, hook wiring, JSON validity, frontmatter on every agent, guard behavior under crafted inputs, marketplace CLIs, registry shape, dry-run install safety, token-optim CLIs, the subagent model policy (8 on Opus, 1 on Sonnet), the fleet safety contract (help text, dispatch error paths, exit codes, env isolation, state-dir lifecycle), CoVe state machine + iterations + convergence, Self-Consistency vote logic, Reflexion record/recall/tier discipline, Best-of-N init/record/choose/margin→tier, and `_lib.sh` env-var helpers. **v6.2 adds:** semantic-entropy Shannon values checked against hand-computed constants, the refusal to compute entropy on partially-clustered data, dual-order judge resolution (agreement, position-bias disagreement, self-preference capping), GVU generator/verifier decorrelation, README-vs-reality counter checks, and citation integrity against the arXiv API — including a **negative control** that injects a fabricated citation and asserts the checker fires.

@@ -202,7 +202,12 @@ if robust:
         print(json.dumps({"best": None,
                           "reason": "no visited root child — run select/backprop first"}))
         sys.exit(0)
-    win = max(kids, key=lambda k: nodes[k]["visits"])
+    # Break visit ties by mean value. Without the tiebreak, max() keeps the
+    # FIRST maximum, so an all-tied tree (every arm visited once — the common
+    # case early in a search) silently returns whichever arm was expanded
+    # first, which is arbitrary and often the worst.
+    win = max(kids, key=lambda k: (nodes[k]["visits"],
+                                   nodes[k]["value_sum"] / nodes[k]["visits"]))
     n = nodes[win]
     print(json.dumps({"best": win, "goal": n["goal"], "criterion": "robust-child",
                       "visits": n["visits"],

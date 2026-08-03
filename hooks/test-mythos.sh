@@ -1042,8 +1042,8 @@ for i in 1 2 3 4; do
   echo "same meaning $i" | "$P/bin/mythos-entropy" record _smoke_ent_c - --cluster=c1 >/dev/null
 done
 "$P/bin/mythos-entropy" entropy _smoke_ent_c --json 2>/dev/null \
-  | jq -e '.entropy_normalised == 0 and .tier == "D" and .n_clusters == 1' >/dev/null
-check "entropy: 4 samples / 1 meaning → H_norm=0, tier D" $?
+  | jq -e '.entropy_nats == 0 and .evenness == 0 and .tier == "D" and .n_clusters == 1' >/dev/null
+check "entropy: 4 samples / 1 meaning → H=0 nats, tier D" $?
 
 # 7j.3 total disagreement → H = ln(N) → H_norm = 1 → tier S
 "$P/bin/mythos-entropy" clear _smoke_ent_s >/dev/null 2>&1 || true
@@ -1052,8 +1052,9 @@ for i in 1 2 3 4; do
   echo "meaning $i" | "$P/bin/mythos-entropy" record _smoke_ent_s - --cluster=c$i >/dev/null
 done
 "$P/bin/mythos-entropy" entropy _smoke_ent_s --json 2>/dev/null \
-  | jq -e '.entropy_normalised == 1 and .tier == "S" and .n_clusters == 4' >/dev/null
-check "entropy: 4 samples / 4 meanings → H_norm=1, tier S" $?
+  | jq -e '(.entropy_nats - 1.3863 | fabs) < 0.001 and .evenness == 1
+           and .tier == "S" and .n_clusters == 4' >/dev/null
+check "entropy: 4 samples / 4 meanings → H=ln4 nats, evenness=1, tier S" $?
 
 # 7j.4 known-value check: p = 3/5,1/5,1/5 → H = 0.9503 nats, H_norm = 0.5904
 "$P/bin/mythos-entropy" clear _smoke_ent_m >/dev/null 2>&1 || true
@@ -1065,9 +1066,45 @@ echo "other" | "$P/bin/mythos-entropy" record _smoke_ent_m - --cluster=c2 >/dev/
 echo "third" | "$P/bin/mythos-entropy" record _smoke_ent_m - --cluster=c3 >/dev/null
 "$P/bin/mythos-entropy" entropy _smoke_ent_m --json 2>/dev/null \
   | jq -e '(.entropy_nats - 0.9503 | fabs) < 0.001
-           and (.entropy_normalised - 0.5904 | fabs) < 0.001
+           and (.evenness - 0.8650 | fabs) < 0.001
            and .tier == "C"' >/dev/null
 check "entropy: Shannon value matches hand-computed 0.9503 nats (tier C)" $?
+
+# 7j.4b THE INVARIANCE PROPERTY — the tier must depend on the meaning
+# distribution, NOT on how many samples were drawn. An earlier implementation
+# normalised by ln(n_samples), so an exact 50/50 split between two contradictory
+# meanings graded S at N=2 but D ("one dominant meaning") at N=100 — drawing
+# more evidence made a maximally-confabulating model look safer. Lock it down.
+ent_5050() { # $1 = task, $2 = half-count → returns "H|tier"
+  "$P/bin/mythos-entropy" clear "$1" >/dev/null 2>&1 || true
+  echo "q" | "$P/bin/mythos-entropy" init "$1" - >/dev/null
+  for _ in $(seq 1 "$2"); do
+    echo yes | "$P/bin/mythos-entropy" record "$1" - --cluster=c1 >/dev/null
+  done
+  for _ in $(seq 1 "$2"); do
+    echo no | "$P/bin/mythos-entropy" record "$1" - --cluster=c2 >/dev/null
+  done
+  "$P/bin/mythos-entropy" entropy "$1" --json 2>/dev/null \
+    | jq -r '"\(.entropy_nats)|\(.tier)"'
+}
+small=$(ent_5050 _smoke_ent_n4 2)     # N=4,  50/50
+large=$(ent_5050 _smoke_ent_n40 20)   # N=40, 50/50 — same distribution
+[ "$small" = "$large" ] && [ "$small" = "0.6931|C" ]
+check "entropy: tier is invariant to sample count (50/50 → 0.6931 nats, C at N=4 and N=40)" $?
+for t in _smoke_ent_n4 _smoke_ent_n40; do
+  "$P/bin/mythos-entropy" clear "$t" >/dev/null 2>&1
+done
+
+# 7j.4c a lopsided split still reads as dominant regardless of N
+"$P/bin/mythos-entropy" clear _smoke_ent_lop >/dev/null 2>&1 || true
+echo "q" | "$P/bin/mythos-entropy" init _smoke_ent_lop - >/dev/null
+for _ in $(seq 1 9); do echo a | "$P/bin/mythos-entropy" record _smoke_ent_lop - --cluster=c1 >/dev/null; done
+echo b | "$P/bin/mythos-entropy" record _smoke_ent_lop - --cluster=c2 >/dev/null
+"$P/bin/mythos-entropy" entropy _smoke_ent_lop --json 2>/dev/null \
+  | jq -e '(.entropy_nats - 0.3251 | fabs) < 0.001 and .tier == "D"
+           and .dominant_cluster_share == 0.9' >/dev/null
+check "entropy: 90/10 split → 0.3251 nats, tier D" $?
+"$P/bin/mythos-entropy" clear _smoke_ent_lop >/dev/null 2>&1
 
 # 7j.5 dominant-cluster share is reported
 "$P/bin/mythos-entropy" entropy _smoke_ent_m --json 2>/dev/null \
@@ -1111,6 +1148,13 @@ check "entropy from-sc imports 3 SC answers" $?
 "$P/bin/mythos-entropy" entropy _smoke_ent_imp --json 2>/dev/null \
   | jq -e '.n_clusters == 2' >/dev/null
 check "entropy from-sc pre-clusters case-variants into one meaning" $?
+
+# 7j.9b `status` must survive being called AFTER `entropy` — it reads the stored
+# result, so renaming a field in the entropy payload breaks it at a distance.
+"$P/bin/mythos-entropy" status _smoke_ent_m >/dev/null 2>&1
+check "entropy status exits 0 after entropy has been computed" $?
+"$P/bin/mythos-entropy" status _smoke_ent_m 2>/dev/null | grep -q 'nats'
+check "entropy status reports H in nats" $?
 
 # 7j.10 invalid task-id rejected
 echo "q" | "$P/bin/mythos-entropy" init "bad name" - >/dev/null 2>&1
@@ -1358,6 +1402,25 @@ echo '{"diff":"z"}' | "$P/bin/mythos-gvu" record-generation _smoke_gl - >/dev/nu
            and .payload.decorrelated=="unknown"' >/dev/null
 check "gvu: legacy call without actor flags still works (decorrelated=unknown)" $?
 
+# 7k.14b EXIT CODES on the success path. `[ -n "$w" ] && printf ...` as the last
+# statement of a case arm makes a false test the arm's exit status — which
+# inverted these two: a clean decorrelated commit exited 1 while a self-judged
+# one exited 0. Every check above redirected to /dev/null, so nothing caught it.
+"$P/bin/mythos-gvu" commit-update _smoke_gd >/dev/null 2>&1
+check "gvu commit-update exits 0 on the clean decorrelated path" $?
+"$P/bin/mythos-gvu" commit-update _smoke_gs >/dev/null 2>&1
+check "gvu commit-update exits 0 when it warns about self-judging" $?
+
+# 7k.14c tot best --robust must break visit ties by value, not by insertion order
+rm -f "$P/.claude/state/tot/_smoke_tie.json"
+"$P/bin/mythos-tot" init _smoke_tie "root" >/dev/null
+"$P/bin/mythos-tot" expand _smoke_tie n1 "weak arm" "strong arm" >/dev/null
+"$P/bin/mythos-tot" backprop _smoke_tie n2 10 >/dev/null 2>&1   # 1 visit, mean 0.1
+"$P/bin/mythos-tot" backprop _smoke_tie n3 90 >/dev/null 2>&1   # 1 visit, mean 0.9
+"$P/bin/mythos-tot" best _smoke_tie --robust 2>/dev/null | jq -e '.best == "n3"' >/dev/null
+check "tot best --robust breaks a visit tie by value, not insertion order" $?
+rm -f "$P/.claude/state/tot/_smoke_tie.json"
+
 # 7k.15 cleanup
 for t in _smoke_j _smoke_j_pos _smoke_j_self _smoke_j_noauth; do
   "$P/bin/mythos-judge" clear "$t" >/dev/null 2>&1
@@ -1423,6 +1486,14 @@ rc=$?
 rm -f "$probe"
 [ "$rc" -eq 0 ]
 check "citecheck accepts a valid author whose name ends in an initial" $?
+
+# 7i.6c `scan` must actually run. CI invokes it under `set -e`, and no check
+# covered it — a quoting bug made it SyntaxError on every invocation while the
+# suite stayed green. Assert the exit code AND that it produced output.
+scan_out=$("$P/bin/mythos-citecheck" scan 2>/dev/null)
+scan_rc=$?
+[ "$scan_rc" -eq 0 ] && [ -n "$scan_out" ] && printf '%s' "$scan_out" | grep -q 'title:'
+check "citecheck scan exits 0 and emits citation sites" $?
 
 # 7i.7 --json emits a parseable report
 "$P/bin/mythos-citecheck" verify --offline --json 2>/dev/null \

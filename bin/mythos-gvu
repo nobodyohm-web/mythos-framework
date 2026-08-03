@@ -154,7 +154,13 @@ case "$cmd" in
     mythos_lock_release "gvu-$task"
     trap - EXIT
     printf '✓ committed update for %s → %s [tier %s]\n' "$task" "$verdict" "$tier"
-    [ -n "$warning" ] && printf '⚠  %s\n' "$warning" >&2
+    # Must be an `if`, not `[ ... ] && ...`: as the last statement of this arm a
+    # false test becomes the subcommand's exit status, which would make a clean
+    # decorrelated commit exit 1 and a self-judged one exit 0 — inverted.
+    if [ -n "$warning" ]; then
+      printf '⚠  %s\n' "$warning" >&2
+    fi
+    exit 0
     ;;
 
   status)

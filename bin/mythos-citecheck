@@ -264,12 +264,14 @@ done
 
 case "$cmd" in
   scan)
+    # No escaped double quotes inside this single-quoted shell string: the shell
+    # passes `\"` through literally and Python then sees a line-continuation.
     extract_citations | python3 -c '
-import json,sys
+import json, sys
 for c in json.load(sys.stdin):
-    t = c["claimed_title"] or "-"
-    a = c["claimed_author"] or "-"
-    print(f"{c[\"id\"]}  {c[\"file\"]}:{c[\"line\"]}\n    title:  {t}\n    author: {a}")'
+    print("%s  %s:%s" % (c["id"], c["file"], c["line"]))
+    print("    title:  %s" % (c["claimed_title"] or "-"))
+    print("    author: %s" % (c["claimed_author"] or "-"))'
     ;;
 
   update-cache)

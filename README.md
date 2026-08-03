@@ -4,14 +4,14 @@
 
 [![CI](https://github.com/nobodyohm-web/mythos-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/nobodyohm-web/mythos-framework/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-379%2F379-brightgreen.svg)](BENCHMARKS.md)
+[![Tests](https://img.shields.io/badge/tests-387%2F387-brightgreen.svg)](BENCHMARKS.md)
 [![Claude Code](https://img.shields.io/badge/claude-code-orange.svg)](https://docs.anthropic.com/claude/docs/claude-code)
 [![Papers](https://img.shields.io/badge/primitives-paper--backed-purple.svg)](PAPERS.md)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-yellow.svg)](https://www.conventionalcommits.org/)
 
 Every reasoning primitive cites a paper — and **the citations are verified against the arXiv API in CI**, because "we cite papers" is worthless as a claim if nothing checks it. Every claim has a test. Hallucinations and prompt injections are caught at the shell layer, **before they reach your model.** Confidence is *measured* (semantic entropy), not self-declared. Cross-agent state lives on disk, not in fragile context.
 
-**379/379 self-tests pass.** 23 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 21 papers verified against arXiv. Zero auto-merge.
+**387/387 self-tests pass.** 23 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 21 papers verified against arXiv. Zero auto-merge.
 
 ---
 
@@ -36,7 +36,7 @@ The dominant Claude Code ecosystem solves none of those problems — it competes
 | Cross-agent state | string handoffs | **Blackboard** CLI, tier-tagged, durable JSONL |
 | Confidence calibration | vibes | **E/D/C/S epistemic tier system** + `/calibrate` loop |
 | Spec-driven workflow | none | `specs/{id}-{slug}/{spec,plan,tasks,review}.md` mandatory for non-trivial tasks |
-| Reproducible test suite | none | **`hooks/test-mythos.sh` — 379/379**, incl. negative controls |
+| Reproducible test suite | none | **`hooks/test-mythos.sh` — 387/387**, incl. negative controls |
 | Supply-chain trust | curl-and-hope | HEAD-probe + SHA-256 pin + atomic write |
 
 Mythos will never have 1000 skills. That's the wrong axis.
@@ -288,7 +288,7 @@ A single command proves the framework is intact:
 
 ```bash
 bash hooks/test-mythos.sh
-# → ✓ ALL CLEAR — 379/379 checks passed
+# → ✓ ALL CLEAR — 387/387 checks passed
 ```
 
 The CI runs this on every push on both Ubuntu and macOS. See [`BENCHMARKS.md`](BENCHMARKS.md) for what's measured (and what we deliberately don't claim).
