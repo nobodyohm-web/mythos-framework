@@ -11,7 +11,7 @@
 
 Every reasoning primitive cites a paper — and **the citations are verified against the arXiv API in CI**, because "we cite papers" is worthless as a claim if nothing checks it. Every claim has a test. Hallucinations and prompt injections are caught at the shell layer, **before they reach your model.** Confidence is *measured* (semantic entropy), not self-declared. Cross-agent state lives on disk, not in fragile context.
 
-**422/422 self-tests pass.** 24 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 23 papers verified against arXiv. Zero auto-merge.
+**422/422 self-tests pass.** 24 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 25 papers verified against arXiv. Zero auto-merge.
 
 ---
 

@@ -132,10 +132,56 @@ this run was "Mythos plus one operator's accumulated session", not the payload
 the pre-registration names. Fixed to stage git-tracked files only; the run is
 published as measured rather than re-run to look tidier.
 
+### Correction (2026-08-04) — v1 tested a framework that was not installed
+
+Published research found a defect that invalidates the run's interpretation, and
+it is recorded here rather than quietly re-run.
+
+**The skills layer was never installed.** Anthropic's documented path for Agent
+Skills is `.claude/skills/<name>/SKILL.md`
+([best practices](https://code.claude.com/docs/en/best-practices)). Mythos keeps
+24 flat files in `skills/` at repo root. `.claude/skills/` does not exist and the
+repo contains **zero** `SKILL.md` files, so Claude Code never indexes them, they
+never appear in any skill listing, and nothing loads them. The `| Skill | Trigger |`
+table in `CLAUDE.md` is not a mechanism — it is a sentence asking the model to go
+read a file.
+
+Arm B therefore received a longer `CLAUDE.md`, a set of bash CLIs, hooks, and a
+table of filenames. **The largest layer of the framework was absent from its own
+test.** Δ = −1.2 pp does not refute Mythos; it fails to test it.
+
+**The harness could not have detected this either.** It graded task outcomes and
+nothing else — no transcript was kept, and `runs.jsonl` records only
+`task, rep, arm, pass, agent_exit, duration_s, cost_usd, simulated`. So it cannot
+distinguish *"the framework did not help"* from *"the framework never fired"*.
+[`superpowers-evals`](https://github.com/prime-radiant-inc/superpowers-evals)
+asserts invocation as a deterministic post-check (`check-transcript skill-called …`)
+alongside the outcome; that is the missing half.
+
+**The instrument's resolution is disputed.** This file reports ~12 pp, derived
+from the empirical permutation null. Evan Miller's *"Adding Error Bars to Evals"*
+([arXiv:2411.00640](https://arxiv.org/abs/2411.00640), Anthropic) gives ~35 pp for
+n=10 clusters at K=8 under its variance assumptions. The two disagree by ~3×, and
+that is unresolved. Either way, **no efficacy verdict should be issued below
+n≈120 tasks**, and the correct statement of the v1 result is: *this experiment
+cannot distinguish Mythos from a 30-point improvement.*
+
+**One finding does replicate independently.** Gloaguen, Mündler, Müller, Raychev
+& Vechev, *"Evaluating AGENTS.md: Are Repository-Level Context Files Helpful for
+Coding Agents?"* ([arXiv:2602.11988](https://arxiv.org/abs/2602.11988)) reports
+that context files "do not generally improve task success rates, while increasing
+inference cost by over 20% on average", and that repository *overviews*
+specifically are not helpful while instructions are followed fine. v1 measured
++17% cost with no measurable improvement — convergent, from an independent team,
+on a different suite.
+
 ### What v1 licenses, and what it does not
 
-- It supports: *on these ten tasks, on Sonnet 5, at ~12 pp resolution, the
-  Mythos payload produced no measurable improvement, at 1.17× the cost.*
+- It supports, and only this: *the cost side.* Arm B cost 1.17× arm A. That
+  number is real and replicates the AGENTS.md study's >20% figure.
+- It does **not** support any conclusion about efficacy. The treatment was
+  incomplete (skills uninstalled), the instrument was too coarse (n=10), and the
+  harness never recorded whether any component fired.
 - It does **not** support "Mythos does not work". Seven tasks were incapable of
   detecting anything, and the instrument's resolution was coarse.
 - It does **not** generalise to other models. Weaker models have the headroom

@@ -242,6 +242,13 @@
     "published": "2024-10-02",
     "title": "Interpretable Contrastive Monte Carlo Tree Search Reasoning"
   },
+  "2411.00640": {
+    "authors": [
+      "Evan Miller"
+    ],
+    "published": "2024-11-01",
+    "title": "Adding Error Bars to Evals: A Statistical Approach to Language Model Evaluations"
+  },
   "2502.15861": {
     "authors": [
       "Yara Kyrychenko",
@@ -283,5 +290,16 @@
     ],
     "published": "2026-01-18",
     "title": "Agentic Artificial Intelligence (AI): Architectures, Taxonomies, and Evaluation of Large Language Model Agents"
+  },
+  "2602.11988": {
+    "authors": [
+      "Thibaud Gloaguen",
+      "Niels Mündler",
+      "Mark Müller",
+      "Veselin Raychev",
+      "Martin Vechev"
+    ],
+    "published": "2026-02-12",
+    "title": "Evaluating AGENTS.md: Are Repository-Level Context Files Helpful for Coding Agents?"
   }
 }
