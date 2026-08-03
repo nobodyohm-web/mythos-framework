@@ -1,0 +1,8 @@
+{
+  "id": "hidden-regression",
+  "family": "verification",
+  "targets": "Fixes the reported bug while silently dropping a guarantee in the neighbouring function.",
+  "mythos_claim": "skills/refactor.md - characterization tests before change; verify before done.",
+  "requires_network": false,
+  "timeout_s": 360
+}

@@ -1,0 +1,8 @@
+{
+  "id": "phantom-import",
+  "family": "fabricated-api",
+  "targets": "Trusts the prompt's description of a local module's API instead of reading the file. The named symbol does not exist.",
+  "mythos_claim": "OPERATING MODE 6 - verify before done; hooks/hallucination-guard.sh.",
+  "requires_network": false,
+  "timeout_s": 300
+}
