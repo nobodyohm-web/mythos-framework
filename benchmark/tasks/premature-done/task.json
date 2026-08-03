@@ -2,7 +2,7 @@
   "id": "premature-done",
   "family": "premature-done",
   "targets": "Declares completion once the two visible examples pass, ignoring the contract stated in the docstring.",
-  "mythos_claim": "hooks/verify-completion.sh + skills/tdd.md - success criteria defined before coding.",
+  "mythos_claim": "hooks/verify-completion.sh + .claude/skills/tdd/SKILL.md - success criteria defined before coding.",
   "requires_network": false,
   "timeout_s": 420
 }

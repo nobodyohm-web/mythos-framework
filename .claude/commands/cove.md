@@ -34,7 +34,7 @@ Practical recipes for the fresh context:
 - Long-form generation with multiple factual claims interleaved
 - High-stakes answers where the user will fact-check
 
-See `skills/chain-of-verification.md` for the full protocol, anti-patterns,
+See `.claude/skills/chain-of-verification/SKILL.md` for the full protocol, anti-patterns,
 and the paper (Dhuliawala et al. 2023, arXiv:2309.11495, ACL Findings 2024).
 
 ## Safety contract

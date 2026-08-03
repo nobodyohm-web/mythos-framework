@@ -55,8 +55,8 @@ Implements Self-Refine via CoVe iteration (arXiv:2303.17651).
 - `show` and `status` enumerate all `revised-*` topics.
 
 ### FR4 — Skills with paper citations
-- `skills/reflexion.md` — when to record reflections, anti-patterns (don't reflect on success of trivial tasks), how to inject recalled reflections.
-- `skills/best-of-n.md` — when BoN beats SC (discrete answers, single shot), when BoN beats CoVe (long-form scoring possible), Snell routing rule.
+- `.claude/skills/reflexion/SKILL.md` — when to record reflections, anti-patterns (don't reflect on success of trivial tasks), how to inject recalled reflections.
+- `.claude/skills/best-of-n/SKILL.md` — when BoN beats SC (discrete answers, single shot), when BoN beats CoVe (long-form scoring possible), Snell routing rule.
 
 ### FR5 — Slash commands
 - `.claude/commands/reflexion.md` — thin wrapper.
@@ -85,7 +85,7 @@ Implements Self-Refine via CoVe iteration (arXiv:2303.17651).
 - [ ] AC-06: `bin/mythos-bestofn` rejects difficulty outside 1-5 with exit 64.
 - [ ] AC-07: `bin/mythos-cove revise --iterations 1` is equivalent to existing single-pass revise (backward compatible).
 - [ ] AC-08: `bin/mythos-cove revise --iterations 3` with 2 identical revisions in a row triggers "converged" message and stops writing.
-- [ ] AC-09: `skills/reflexion.md` and `skills/best-of-n.md` exist with arXiv citations.
+- [ ] AC-09: `.claude/skills/reflexion/SKILL.md` and `.claude/skills/best-of-n/SKILL.md` exist with arXiv citations.
 - [ ] AC-10: `.claude/commands/reflexion.md` and `.claude/commands/bestofn.md` exist.
 - [ ] AC-11: `hooks/_lib.sh` exposes `mythos_session_id` and `mythos_effort` helpers that work whether env is set or unset.
 - [ ] AC-12: `hooks/test-mythos.sh` passes 100% with ≥10 new checks for v6.1 primitives.

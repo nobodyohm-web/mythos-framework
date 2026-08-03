@@ -1,3 +1,8 @@
+---
+name: epistemic-handoff
+description: Prevents metacognitive poisoning across agent handoffs. Use when delegating to a subagent, or when summarising uncertain work into a confident sentence someone else will build on.
+---
+
 # Skill — Epistemic Handoff (Babel Protocol)
 
 > Prevents metacognitive poisoning in multi-agent handoffs.

@@ -1,3 +1,8 @@
+---
+name: reflexion
+description: Cross-attempt episodic memory: failed attempts write a verbal reflection the next attempt recalls. Use after an attempt fails and a retry is coming.
+---
+
 # skill: reflexion
 
 > Cross-attempt episodic memory. After a failed attempt, write a verbal reflection. Future attempts at the same task recall and prepend it.

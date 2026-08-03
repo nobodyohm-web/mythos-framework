@@ -59,5 +59,5 @@ Use `/cove` instead for open-ended factual outputs.
 
 If `ties.length > 1`, escalate — agreement too soft to trust.
 
-See `skills/self-consistency.md` for the protocol, answer-extraction patterns,
+See `.claude/skills/self-consistency/SKILL.md` for the protocol, answer-extraction patterns,
 and the paper (Wang et al. 2022, arXiv:2203.11171, ICLR 2023).

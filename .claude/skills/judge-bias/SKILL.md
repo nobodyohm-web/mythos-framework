@@ -1,3 +1,8 @@
+---
+name: judge-bias
+description: Debias LLM-as-judge via dual-order evaluation and anonymised authorship. Use whenever comparing two candidates, and especially when one of them is your own work.
+---
+
 # skill: judge-bias
 
 > "Separate the judge from the builder" is principle #1. But a separated judge is still a *biased* judge. This skill is the defence against the three biases the literature actually measured.

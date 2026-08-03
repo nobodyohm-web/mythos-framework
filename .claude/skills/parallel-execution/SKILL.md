@@ -1,3 +1,8 @@
+---
+name: parallel-execution
+description: When and how to fan work out across agents. Use when a task decomposes into independent parts, or when deciding whether parallelism is worth its token cost.
+---
+
 # Skill — Parallel Execution
 
 > When to parallelize work across teammates/subagents, how to split it, how to merge outputs, and how to resolve conflicts.

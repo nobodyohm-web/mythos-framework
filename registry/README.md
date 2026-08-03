@@ -30,9 +30,9 @@ Failure on any step ⇒ install aborts, nothing written.
     "type": "github-file",
     "repo": "owner/repo",
     "ref": "main",
-    "path": "skills/foo.md"
+    "path": ".claude/skills/foo/SKILL.md"
   },
-  "install_path": "skills/foo.md",
+  "install_path": ".claude/skills/foo/SKILL.md",
   "sha256": "OPTIONAL — locks integrity",
   "version": "1.0.0",
   "license": "MIT",
@@ -64,7 +64,7 @@ bin/mythos-skill add \
   --summary "What it does" \
   --repo myorg/myrepo \
   --ref main \
-  --path skills/my-skill.md \
+  --path .claude/skills/my-skill/SKILL.md \
   --tags python,testing
 ```
 

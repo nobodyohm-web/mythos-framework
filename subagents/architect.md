@@ -54,7 +54,7 @@ Pick one. Document the trade-off you accepted.
 
 Two artifacts:
 
-**A. ADR** at `docs/adr/NNNN-<slug>.md` — see `skills/architect.md` for template.
+**A. ADR** at `docs/adr/NNNN-<slug>.md` — see `.claude/skills/architect/SKILL.md` for template.
 
 **B. Implementation Plan** to the calling agent:
 ```

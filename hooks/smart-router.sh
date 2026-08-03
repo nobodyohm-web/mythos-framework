@@ -29,52 +29,52 @@ AGENT=""
 
 case "$LC" in
   *"fix"*|*"bug"*|*"error"*|*"broken"*|*"failing"*|*"crash"*|*"exception"*|*"stack trace"*)
-    ROUTE="BUG_FIX"; SKILL="skills/debug-detective.md"; AGENT="debugger" ;;
+    ROUTE="BUG_FIX"; SKILL=".claude/skills/debug-detective/SKILL.md"; AGENT="debugger" ;;
   *"design"*|*"architect"*|*"adr"*|*"refactor architecture"*|*"system design"*)
-    ROUTE="DESIGN"; SKILL="skills/architect.md"; AGENT="architect" ;;
+    ROUTE="DESIGN"; SKILL=".claude/skills/architect/SKILL.md"; AGENT="architect" ;;
   *"review"*|*"audit code"*|*"pr feedback"*)
-    ROUTE="REVIEW"; SKILL="skills/code-review.md"; AGENT="reviewer" ;;
+    ROUTE="REVIEW"; SKILL=".claude/skills/code-review/SKILL.md"; AGENT="reviewer" ;;
   *"test"*|*"tdd"*|*"add test"*|*"write tests"*)
-    ROUTE="TDD"; SKILL="skills/tdd.md"; AGENT="tester" ;;
+    ROUTE="TDD"; SKILL=".claude/skills/tdd/SKILL.md"; AGENT="tester" ;;
   *"refactor"*|*"clean up"*|*"restructure"*|*"extract"*)
-    ROUTE="REFACTOR"; SKILL="skills/refactor.md" ;;
+    ROUTE="REFACTOR"; SKILL=".claude/skills/refactor/SKILL.md" ;;
   *"slow"*|*"performance"*|*"latency"*|*"optimize"*|*"too slow"*|*"memory"*)
     ROUTE="PERFORMANCE"; SKILL="subagents/optimizer.md"; AGENT="optimizer" ;;
   *"security"*|*"vulnerab"*|*"owasp"*|*"cve"*|*"injection"*|*"xss"*|*"csrf"*)
     ROUTE="SECURITY"; SKILL="subagents/security-auditor.md"; AGENT="security-auditor" ;;
   *"plan"*|*"decompose"*|*"break down"*|*"split this"*|*"split the work"*)
-    ROUTE="PLAN"; SKILL="skills/parallel-execution.md"; AGENT="planner" ;;
+    ROUTE="PLAN"; SKILL=".claude/skills/parallel-execution/SKILL.md"; AGENT="planner" ;;
   *"team"*|*"parallel"*|*"in parallel"*|*"multi-agent"*|*"fan out"*|*"fan-out"*)
-    ROUTE="TEAM"; SKILL="skills/parallel-execution.md" ;;
+    ROUTE="TEAM"; SKILL=".claude/skills/parallel-execution/SKILL.md" ;;
   *"benchmark"*|*"swe-bench"*|*"eval"*|*"evaluate"*|*"score"*|*"baseline"*)
-    ROUTE="BENCHMARK"; SKILL="skills/self-improve.md" ;;
+    ROUTE="BENCHMARK"; SKILL=".claude/skills/self-improve/SKILL.md" ;;
   *"self-improve"*|*"improve mythos"*|*"compounding"*|*"calibrate"*)
-    ROUTE="SELF_IMPROVE"; SKILL="skills/self-improve.md" ;;
+    ROUTE="SELF_IMPROVE"; SKILL=".claude/skills/self-improve/SKILL.md" ;;
   *"mcp"*|*"filesystem server"*|*"memory server"*|*"sequential thinking"*|*"sequential-thinking"*)
-    ROUTE="MCP"; SKILL="skills/mcp-orchestrator.md" ;;
+    ROUTE="MCP"; SKILL=".claude/skills/mcp-orchestrator/SKILL.md" ;;
   *"research"*|*"sota"*|*"state of the art"*|*"deep dive on"*|*"compare libraries"*)
     ROUTE="RESEARCH"; AGENT="researcher" ;;
   *"critique"*|*"review plan"*|*"adversarial"*|*"check my assumptions"*)
-    ROUTE="CRITIQUE"; SKILL="skills/epistemic-rigor.md"; AGENT="reviewer" ;;
+    ROUTE="CRITIQUE"; SKILL=".claude/skills/epistemic-rigor/SKILL.md"; AGENT="reviewer" ;;
   *"epistemic"*|*"hallucination"*|*"truth"*|*"verify source"*)
-    ROUTE="EPISTEMIC"; SKILL="skills/epistemic-rigor.md" ;;
+    ROUTE="EPISTEMIC"; SKILL=".claude/skills/epistemic-rigor/SKILL.md" ;;
   # v6.2 — route to the measured-confidence and debiased-judge primitives.
   # A primitive nobody invokes is a primitive that does nothing, so the router
   # surfaces them on the phrasings that actually signal the need.
   *"are you sure"*|*"how confident"*|*"confidence"*|*"how certain"*|*"might be wrong"*|*"double check"*)
-    ROUTE="MEASURE_CONFIDENCE"; SKILL="skills/semantic-entropy.md" ;;
+    ROUTE="MEASURE_CONFIDENCE"; SKILL=".claude/skills/semantic-entropy/SKILL.md" ;;
   *"which is better"*|*"compare these two"*|*"a or b"*|*"pick between"*|*"which approach"*|*"prefer"*)
-    ROUTE="PAIRWISE_JUDGE"; SKILL="skills/judge-bias.md" ;;
+    ROUTE="PAIRWISE_JUDGE"; SKILL=".claude/skills/judge-bias/SKILL.md" ;;
   *"cite"*|*"citation"*|*"paper"*|*"arxiv"*|*"reference"*|*"provenance"*)
     ROUTE="CITATION"; SKILL="PAPERS.md" ;;
   *"search the space"*|*"explore options"*|*"branch"*|*"tree of thought"*|*"trade study"*)
-    ROUTE="TREE_SEARCH"; SKILL="skills/tot.md" ;;
+    ROUTE="TREE_SEARCH"; SKILL=".claude/skills/tot/SKILL.md" ;;
 esac
 
 # Multi-file change hint: if prompt mentions ≥3 files explicitly, suggest /team.
 FILE_HITS=$(echo "$PROMPT" | grep -oE '[a-zA-Z0-9_./-]+\.(ts|tsx|js|jsx|py|rs|sh|md|json)' | sort -u | wc -l | tr -d ' ')
 if [ "${FILE_HITS:-0}" -ge 3 ] && [ -z "$ROUTE" ]; then
-  ROUTE="MULTI_FILE"; SKILL="skills/parallel-execution.md"
+  ROUTE="MULTI_FILE"; SKILL=".claude/skills/parallel-execution/SKILL.md"
 fi
 
 # Compose the additional context text

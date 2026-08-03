@@ -1,3 +1,8 @@
+---
+name: self-consistency
+description: Sample N diverse reasoning paths and take the majority vote. Use for a problem with one checkable answer where a single pass may be unreliable.
+---
+
 # skill: self-consistency
 
 > Sample N diverse reasoning paths, take the majority-vote final answer.
@@ -113,5 +118,5 @@ anything where being wrong is worse than being slow.
 
 - Wang et al. 2022. *Self-Consistency Improves Chain of Thought Reasoning in
   Language Models.* arXiv:2203.11171. ICLR 2023.
-- Related: `skills/chain-of-verification.md`, `skills/tot.md`,
-  `skills/parallel-execution.md`.
+- Related: `.claude/skills/chain-of-verification/SKILL.md`, `.claude/skills/tot/SKILL.md`,
+  `.claude/skills/parallel-execution/SKILL.md`.

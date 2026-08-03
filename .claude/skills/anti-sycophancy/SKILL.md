@@ -1,3 +1,8 @@
+---
+name: anti-sycophancy
+description: Objective pushback on flawed user logic. Use when the user asserts a premise that looks wrong, reports a bug that may not exist, or requests a change that would break working code — any time agreeing is easier than being correct.
+---
+
 # Skill — Anti-Sycophancy & Zero-BS (AI Control Protocol)
 
 > Interrupts the failure modes of LLM sycophancy and forces objective pushback.

@@ -52,7 +52,7 @@ Warnings that cap the tier at `C`:
 - More than 2 candidates → `bin/mythos-bestofn`.
 - An objective test exists → run it. A passing test is `[E]`; a judge verdict is at best `[D]`.
 
-See `skills/judge-bias.md` for the full protocol and honest limits.
+See `.claude/skills/judge-bias/SKILL.md` for the full protocol and honest limits.
 
 ## Safety contract
 

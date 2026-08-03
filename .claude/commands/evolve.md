@@ -70,7 +70,7 @@ For EACH MCP server:
 - Wire permissions: `mcp__*` is already in allow list
 
 ### 2C. Create MCP-aware skills
-Create `skills/mcp-orchestrator.md`:
+Create `.claude/skills/mcp-orchestrator/SKILL.md`:
 - When to use which MCP tool
 - Common workflows (PR review, issue triage, web research)
 - Error handling for MCP failures
@@ -103,7 +103,7 @@ Each agent MUST have:
 - Failure handling instructions
 
 ### 3C. Create parallel execution patterns
-Create `skills/parallel-execution.md`:
+Create `.claude/skills/parallel-execution/SKILL.md`:
 - When to parallelize vs serialize
 - How to split work across agents
 - How to merge agent outputs without conflicts
@@ -136,7 +136,7 @@ Upgrade `.claude/commands/calibrate.md`:
 - Logs calibration delta
 
 ### 4D. Create continuous improvement loop
-Create `skills/self-improve.md`:
+Create `.claude/skills/self-improve/SKILL.md`:
 - Pattern: Run benchmark → Extract failures → Write lessons → Re-run benchmark → Measure delta
 - Success criterion: score improvement OR new lesson learned
 - Failure criterion: 3 consecutive runs with no improvement → escalate

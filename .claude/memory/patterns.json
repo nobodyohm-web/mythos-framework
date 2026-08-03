@@ -22,7 +22,7 @@
         "bin/mythos-observe",
         "bin/mythos-epistemic-check",
         "hooks/agent-guard.sh",
-        "skills/blackboard.md",
+        ".claude/skills/blackboard/SKILL.md",
         "specs/deep-evolution-plan.md",
         ".claude/memory/research/sota-2026-05-18.md"
       ],
@@ -51,9 +51,9 @@
         "bin/mythos-tot",
         "hooks/hallucination-guard.sh",
         "hooks/prompt-injection-guard.sh",
-        "skills/pacv.md",
-        "skills/gvu.md",
-        "skills/tot.md",
+        ".claude/skills/pacv/SKILL.md",
+        ".claude/skills/gvu/SKILL.md",
+        ".claude/skills/tot/SKILL.md",
         "specs/deep-evolution-plan-v2.md",
         ".claude/memory/research/sota-2026-05-18b.md"
       ],
@@ -89,8 +89,8 @@
       "new_files": [
         "bin/mythos-reflexion",
         "bin/mythos-bestofn",
-        "skills/reflexion.md",
-        "skills/best-of-n.md",
+        ".claude/skills/reflexion/SKILL.md",
+        ".claude/skills/best-of-n/SKILL.md",
         ".claude/commands/reflexion.md",
         ".claude/commands/bestofn.md",
         "specs/009-revolution/spec.md",

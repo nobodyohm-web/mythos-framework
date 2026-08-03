@@ -42,7 +42,7 @@ SEED=20260803
 
 # The Mythos payload — what install.sh drops into a host repo. Arm B gets this,
 # arm A does not. Nothing else differs between the arms.
-PAYLOAD="CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks skills bin"
+PAYLOAD="CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks bin"
 
 usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; }
 die()   { echo "❌ $1" >&2; exit "${2:-70}"; }

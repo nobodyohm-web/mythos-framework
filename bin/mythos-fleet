@@ -62,7 +62,7 @@ Safety contract:
   • Budget cap is MANDATORY.
   • Fleet never auto-merges output into your project — you review and integrate.
 
-See: skills/free-claude-code-assessment.md, skills/multi-provider-routing.md
+See: .claude/skills/free-claude-code-assessment/SKILL.md, .claude/skills/multi-provider-routing/SKILL.md
 EOF
 }
 

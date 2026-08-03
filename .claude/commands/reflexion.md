@@ -24,7 +24,7 @@ Critical: the reflection should ideally come from a **fresh-context judge** (a `
 - A long-horizon `/mythosrun` task has a failed sub-phase.
 - A coding task fails tests — write what was wrong, retry with the reflection in context.
 
-See `skills/reflexion.md` for the full protocol, anti-patterns, and the paper (Shinn et al. 2023, arXiv:2303.11366, NeurIPS 2023).
+See `.claude/skills/reflexion/SKILL.md` for the full protocol, anti-patterns, and the paper (Shinn et al. 2023, arXiv:2303.11366, NeurIPS 2023).
 
 ## Safety contract
 

@@ -43,6 +43,6 @@ Walk through recent confidence-log entries and classify each as `overconfident`,
 - Never adjust a band on a single calibration session — require ≥3 sessions of consistent signal before changing the bands referenced in `CLAUDE.md` / `Risk.md`.
 
 ## References
-- Self-improvement skill: `skills/self-improve.md`
+- Self-improvement skill: `.claude/skills/self-improve/SKILL.md`
 - Confidence log: `tasks/confidence-log.md`
 - Patterns: `.claude/memory/patterns.json`

@@ -10,7 +10,7 @@
 |------|-------------|
 | Never inflate confidence. Use the Epistemic Tier System. | Evaluated during `/reflect` |
 | Never verify your own complex code without a fresh context. | Use `/critique` or `reviewer` subagent |
-| Never cite a source without verifying its existence. | `skills/epistemic-rigor.md` |
+| Never cite a source without verifying its existence. | `.claude/skills/epistemic-rigor/SKILL.md` |
 | If a test fails, do not blindly alter the test to make it pass. | `debug-detective.md` |
 
 ## Code Risk

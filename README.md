@@ -11,7 +11,7 @@
 
 Every reasoning primitive cites a paper — and **the citations are verified against the arXiv API in CI**, because "we cite papers" is worthless as a claim if nothing checks it. Every claim has a test. Hallucinations and prompt injections are caught at the shell layer, **before they reach your model.** Confidence is *measured* (semantic entropy), not self-declared. Cross-agent state lives on disk, not in fragile context.
 
-**422/422 self-tests pass.** 24 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 25 papers verified against arXiv. Zero auto-merge.
+**430/430 self-tests pass.** 24 native CLIs · 9 subagents · 24 skills · 20 hooks · 30 commands · 25 papers verified against arXiv. Zero auto-merge.
 
 ---
 
@@ -173,7 +173,7 @@ CODE_OF_CONDUCT.md    incl. evidence-fabrication clause
 
 bin/                  24 native CLIs (4,958 LOC)
 hooks/                20 deterministic shell hooks (2,737 LOC)
-skills/               24 loaded-on-demand knowledge files (2,019 LOC)
+.claude/skills/       24 Agent Skills, one SKILL.md each (2,136 LOC)
 registry/             marketplace catalog (HEAD-probed, SHA-256 pinned)
 specs/                spec-driven dev artifacts
 tasks/                lessons.md, confidence-log.md, session-journal.md
@@ -319,7 +319,7 @@ No. Mythos is a *configuration* of Claude Code. You install it into a project, a
 Partially. The skills and registry catalog are portable (markdown + JSON). The CLIs (`bin/mythos-*`) are portable too. The hooks are Claude-Code-specific — they wire into Claude Code's lifecycle events.
 
 **Can I use Mythos with `claude-code-router` for cheaper providers?**
-Yes for fleet workers (boilerplate, refactors). No for the main orchestrator — judgment work degrades materially below Claude. Full breakdown in `skills/free-claude-code-assessment.md`.
+Yes for fleet workers (boilerplate, refactors). No for the main orchestrator — judgment work degrades materially below Claude. Full breakdown in `.claude/skills/free-claude-code-assessment/SKILL.md`.
 
 **What if I disagree with a constitution principle?**
 Open a PR to `constitution.md` with reasoning. The constitution is editable, not sacred — but every change is reviewed against the harm-prevention rationale.

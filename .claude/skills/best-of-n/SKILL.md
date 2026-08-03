@@ -1,3 +1,8 @@
+---
+name: best-of-n
+description: Adaptive test-time compute: classify difficulty, route to N parallel samples, score, pick the best. Use when a task's difficulty is uncertain and you must decide how much compute to spend before committing.
+---
+
 # skill: best-of-n
 
 > Adaptive test-time compute. Don't waste tokens uniformly — route easy tasks to a single sample, hard tasks to N parallel samples with verifier scoring.

@@ -1,3 +1,8 @@
+---
+name: epistemic-rigor
+description: Auto-critique, assumption testing and cognitive-drift avoidance. Use when reasoning autonomously over many steps, when a conclusion feels obvious, or before claiming something is established.
+---
+
 # Skill — Epistemic Rigor (Anti-Drift)
 
 > How to avoid hallucination, confirmation bias, and cognitive drift during autonomous execution.

@@ -48,7 +48,7 @@ Bring Mythos from a competent agentic base to a **calibrated, loop-resistant, bl
 - CLI: `bin/mythos-blackboard` — sub-commands `write`, `read`, `list`, `clear`.
 - Store: `.claude/state/blackboard/<topic>.json` (one file per topic; atomic write via temp+rename).
 - Each entry: `{ ts, agent, topic, payload, tier }`.
-- Skill: `skills/blackboard.md` documents handoff pattern for parallel agents.
+- Skill: `.claude/skills/blackboard/SKILL.md` documents handoff pattern for parallel agents.
 
 ### Phase 4.F — Observability dashboard [P2]
 - CLI: `bin/mythos-observe` — aggregates `events.jsonl` and produces text dashboard:

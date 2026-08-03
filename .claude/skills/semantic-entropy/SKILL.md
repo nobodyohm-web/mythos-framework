@@ -1,3 +1,8 @@
+---
+name: semantic-entropy
+description: Measure confidence instead of declaring it: sample N answers, cluster by meaning, compute entropy. Use before shipping a factual claim that no test can settle.
+---
+
 # skill: semantic-entropy
 
 > Stop *declaring* your confidence. **Measure** it. Sample N answers, cluster them by meaning, compute the entropy of that distribution. High entropy = the model is confabulating.
@@ -7,7 +12,7 @@
 
 ## Why this exists in Mythos
 
-Mythos tags every claim with an epistemic tier (E/D/C/S). Until now that tier was **self-declared by the same context that produced the claim** — the exact correlated-noise failure the framework attacks everywhere else. GVU (`skills/gvu.md`) breaks that correlation for *verification*; semantic entropy breaks it for *confidence*.
+Mythos tags every claim with an epistemic tier (E/D/C/S). Until now that tier was **self-declared by the same context that produced the claim** — the exact correlated-noise failure the framework attacks everywhere else. GVU (`.claude/skills/gvu/SKILL.md`) breaks that correlation for *verification*; semantic entropy breaks it for *confidence*.
 
 The distinction the paper makes, and that matters here:
 
@@ -83,7 +88,7 @@ bin/mythos-entropy from-sc <sc-task> <task>  # reuse an existing /sc run
 |-----------|-----|
 | **Self-Consistency** (`/sc`) | SC gives you the *winner*; entropy gives you *how much to trust it*. A winner at 40% agreement and H near 1 nat is a coin flip wearing a confident face. Run `from-sc` — no extra sampling cost. |
 | **CoVe** (`/cove`) | High entropy is the trigger to *spend* CoVe. Low entropy → skip it, save the tokens. |
-| **GVU** (`skills/gvu.md`) | GVU decorrelates the verifier; entropy decorrelates the confidence. Together they cover both halves of the self-judging problem. |
+| **GVU** (`.claude/skills/gvu/SKILL.md`) | GVU decorrelates the verifier; entropy decorrelates the confidence. Together they cover both halves of the self-judging problem. |
 | **Best-of-N** (`/bestofn`) | Entropy is a difficulty signal: high H on a first probe justifies routing to a larger N. |
 | **Blackboard** | Write the entropy verdict with its measured tier, so downstream agents inherit a *measured* confidence instead of a rumoured one. |
 

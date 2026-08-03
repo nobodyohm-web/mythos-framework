@@ -37,10 +37,10 @@ if [ -d "$PROJECT_DIR/.git" ]; then
 fi
 
 # 4. Skills
-SKILL_COUNT=$(find "$PROJECT_DIR/skills" -maxdepth 1 -name "*.md" 2>/dev/null | wc -l | tr -d ' ')
+SKILL_COUNT=$(find "$PROJECT_DIR/.claude/skills" -mindepth 2 -maxdepth 2 -name "SKILL.md" 2>/dev/null | wc -l | tr -d ' ')
 echo "📖 Available playbooks: $SKILL_COUNT"
 if [ "$SKILL_COUNT" -gt 0 ]; then
-  find "$PROJECT_DIR/skills" -maxdepth 1 -name "*.md" -exec basename {} .md \; 2>/dev/null | sort | sed 's/^/   ⚡ /'
+  find "$PROJECT_DIR/.claude/skills" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; 2>/dev/null | sort | sed 's/^/   ⚡ /'
 fi
 
 # 5. Subagents — prefer the canonical .claude/agents/ if populated

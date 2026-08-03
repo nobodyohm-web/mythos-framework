@@ -36,7 +36,7 @@ do
   [ -f "$P/$f" ]; check "exists: $f" $?
 done
 
-for d in .claude/agents .claude/commands .claude/memory skills tasks hooks; do
+for d in .claude/agents .claude/commands .claude/memory .claude/skills tasks hooks; do
   [ -d "$P/$d" ]; check "dir:    $d" $?
 done
 
@@ -130,7 +130,7 @@ done
 section "Skills"
 for s in debug-detective architect code-review tdd refactor \
          mcp-orchestrator parallel-execution self-improve; do
-  [ -f "$P/skills/$s.md" ]; check "skill:  skills/$s.md" $?
+  [ -f "$P/.claude/skills/$s/SKILL.md" ]; check "skill:  .claude/skills/$s/SKILL.md" $?
 done
 
 # ─── 6b. v4 agents (planner/researcher/implementer/reviewer/tester) ───────────
@@ -633,9 +633,9 @@ check "mythos-detect --json emits valid JSON"           $?
 [ $? -eq 2 ]; check "mythos-skill info unknown id → exit 2"  $?
 
 # Dry-run install must not write into the project tree.
-DRY_BEFORE="$(ls "$P/skills/" | wc -l | tr -d ' ')"
+DRY_BEFORE="$(ls "$P/.claude/skills/" | wc -l | tr -d ' ')"
 "$P/bin/mythos-skill" install epistemic-rigor --dry-run >/dev/null 2>&1
-DRY_AFTER="$(ls "$P/skills/" | wc -l | tr -d ' ')"
+DRY_AFTER="$(ls "$P/.claude/skills/" | wc -l | tr -d ' ')"
 [ "$DRY_BEFORE" = "$DRY_AFTER" ]
 check "install --dry-run does not write files"          $?
 
@@ -644,9 +644,9 @@ section "Token Optim + Multi-Provider"
 
 # 7t.1 new skill files exist + parse as markdown
 for s in terse-mode multi-provider-routing; do
-  [ -f "$P/skills/$s.md" ]; check "skills/$s.md exists"   $?
-  head -1 "$P/skills/$s.md" 2>/dev/null | grep -qE '^#'
-  check "skills/$s.md starts with markdown H1"            $?
+  [ -f "$P/.claude/skills/$s/SKILL.md" ]; check ".claude/skills/$s/SKILL.md exists"   $?
+  head -1 "$P/.claude/skills/$s/SKILL.md" 2>/dev/null | grep -qE '^---$'
+  check ".claude/skills/$s/SKILL.md starts with frontmatter"  $?
 done
 
 # 7t.2 new slash commands exist
@@ -724,8 +724,8 @@ check "mythos-fleet list runs (empty state OK)"                  $?
 check "mythos-fleet --provider refuses when ccr not running (exit 4)" $?
 
 # 7f.7 skill + slash command files exist
-[ -f "$P/skills/free-claude-code-assessment.md" ]
-check "skills/free-claude-code-assessment.md exists"             $?
+[ -f "$P/.claude/skills/free-claude-code-assessment/SKILL.md" ]
+check ".claude/skills/free-claude-code-assessment/SKILL.md exists"             $?
 [ -f "$P/.claude/commands/fleet.md" ]
 check ".claude/commands/fleet.md exists"                          $?
 
@@ -843,8 +843,8 @@ LONG=$(python3 -c "print('a'*60)")
 [ $? -eq 64 ]; check "cove rejects task-id > 49 chars"           $?
 
 # 7g.10 skills, slash commands, registry
-[ -f "$P/skills/chain-of-verification.md" ]; check "skills/chain-of-verification.md exists" $?
-[ -f "$P/skills/self-consistency.md" ];       check "skills/self-consistency.md exists"      $?
+[ -f "$P/.claude/skills/chain-of-verification/SKILL.md" ]; check ".claude/skills/chain-of-verification/SKILL.md exists" $?
+[ -f "$P/.claude/skills/self-consistency/SKILL.md" ];       check ".claude/skills/self-consistency/SKILL.md exists"      $?
 [ -f "$P/.claude/commands/cove.md" ];         check ".claude/commands/cove.md exists"        $?
 [ -f "$P/.claude/commands/sc.md" ];           check ".claude/commands/sc.md exists"          $?
 "$P/bin/mythos-skill" info chain-of-verification 2>/dev/null | grep -q '"id": "chain-of-verification"'
@@ -1013,14 +1013,14 @@ out=$(env CLAUDE_EFFORT=xhigh bash -c '. "'"$P"'/hooks/_lib.sh" && mythos_effort
 check "_lib.sh: mythos_effort reads CLAUDE_EFFORT env" $?
 
 # 7h.21 docs: skills + slash commands + spec
-[ -f "$P/skills/reflexion.md" ];   check "skills/reflexion.md exists"    $?
-[ -f "$P/skills/best-of-n.md" ];   check "skills/best-of-n.md exists"    $?
+[ -f "$P/.claude/skills/reflexion/SKILL.md" ];   check ".claude/skills/reflexion/SKILL.md exists"    $?
+[ -f "$P/.claude/skills/best-of-n/SKILL.md" ];   check ".claude/skills/best-of-n/SKILL.md exists"    $?
 [ -f "$P/.claude/commands/reflexion.md" ]; check ".claude/commands/reflexion.md exists" $?
 [ -f "$P/.claude/commands/bestofn.md" ];   check ".claude/commands/bestofn.md exists"   $?
-grep -q "2303.11366" "$P/skills/reflexion.md"
-check "skills/reflexion.md cites arXiv:2303.11366" $?
-grep -q "2408.03314" "$P/skills/best-of-n.md"
-check "skills/best-of-n.md cites arXiv:2408.03314" $?
+grep -q "2303.11366" "$P/.claude/skills/reflexion/SKILL.md"
+check ".claude/skills/reflexion/SKILL.md cites arXiv:2303.11366" $?
+grep -q "2408.03314" "$P/.claude/skills/best-of-n/SKILL.md"
+check ".claude/skills/best-of-n/SKILL.md cites arXiv:2408.03314" $?
 [ -f "$P/specs/009-revolution/spec.md" ]
 check "specs/009-revolution/spec.md exists" $?
 
@@ -1028,10 +1028,10 @@ section "Semantic entropy (v6.2)"
 
 # 7j.1 binary + docs
 [ -x "$P/bin/mythos-entropy" ]; check "+x:    bin/mythos-entropy" $?
-[ -f "$P/skills/semantic-entropy.md" ]; check "skills/semantic-entropy.md exists" $?
+[ -f "$P/.claude/skills/semantic-entropy/SKILL.md" ]; check ".claude/skills/semantic-entropy/SKILL.md exists" $?
 [ -f "$P/.claude/commands/entropy.md" ]; check ".claude/commands/entropy.md exists" $?
-grep -q "s41586-024-07421-0" "$P/skills/semantic-entropy.md"
-check "skills/semantic-entropy.md cites the Nature DOI" $?
+grep -q "s41586-024-07421-0" "$P/.claude/skills/semantic-entropy/SKILL.md"
+check ".claude/skills/semantic-entropy/SKILL.md cites the Nature DOI" $?
 "$P/bin/mythos-entropy" help 2>/dev/null | grep -q 'Farquhar'
 check "entropy help cites Farquhar et al. (Nature 2024)" $?
 
@@ -1251,7 +1251,7 @@ n_cli=$(ls "$P"/bin/mythos-* 2>/dev/null | wc -l | tr -d ' ')
 [ "$(readme_count 'native CLIs')" = "$n_cli" ]
 check "README advertises the real CLI count ($n_cli)" $?
 
-n_skill=$(ls "$P"/skills/*.md 2>/dev/null | wc -l | tr -d ' ')
+n_skill=$(find "$P/.claude/skills" -mindepth 2 -maxdepth 2 -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
 [ "$(readme_count 'skills')" = "$n_skill" ]
 check "README advertises the real skill count ($n_skill)" $?
 
@@ -1292,12 +1292,12 @@ section "Judge debiasing (v6.2)"
 
 # 7k.1 binary + docs
 [ -x "$P/bin/mythos-judge" ]; check "+x:    bin/mythos-judge" $?
-[ -f "$P/skills/judge-bias.md" ]; check "skills/judge-bias.md exists" $?
+[ -f "$P/.claude/skills/judge-bias/SKILL.md" ]; check ".claude/skills/judge-bias/SKILL.md exists" $?
 [ -f "$P/.claude/commands/judge.md" ]; check ".claude/commands/judge.md exists" $?
-grep -q "2306.05685" "$P/skills/judge-bias.md"
-check "skills/judge-bias.md cites arXiv:2306.05685 (position bias)" $?
-grep -q "2404.13076" "$P/skills/judge-bias.md"
-check "skills/judge-bias.md cites arXiv:2404.13076 (self-preference)" $?
+grep -q "2306.05685" "$P/.claude/skills/judge-bias/SKILL.md"
+check ".claude/skills/judge-bias/SKILL.md cites arXiv:2306.05685 (position bias)" $?
+grep -q "2404.13076" "$P/.claude/skills/judge-bias/SKILL.md"
+check ".claude/skills/judge-bias/SKILL.md cites arXiv:2404.13076 (self-preference)" $?
 
 jsetup() { # $1 = task — fresh 2-candidate run
   "$P/bin/mythos-judge" clear "$1" >/dev/null 2>&1 || true
@@ -1511,8 +1511,8 @@ check "PAPERS.md: fabricated GVU title removed" $?
 check "PAPERS.md: fabricated tool-hallucination title removed" $?
 
 # 7i.10 Tree-of-Thoughts is attributed to its primary source
-grep -q "2305.10601" "$P/skills/tot.md"
-check "skills/tot.md cites ToT primary source arXiv:2305.10601" $?
+grep -q "2305.10601" "$P/.claude/skills/tot/SKILL.md"
+check ".claude/skills/tot/SKILL.md cites ToT primary source arXiv:2305.10601" $?
 grep -q "2305.10601" "$P/bin/mythos-tot"
 check "bin/mythos-tot cites ToT primary source arXiv:2305.10601" $?
 
@@ -1630,14 +1630,14 @@ check "run rejects unknown option (exit 64)" $?
 # in BENCHMARKS.md rather than quietly rerun.
 BSB="$(mktemp -d)"
 bash -c "PROJECT_DIR='$P'
-PAYLOAD='CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks skills bin'
+PAYLOAD='CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks bin'
 $(sed -n '/^stage_payload() {/,/^}/p' "$BENCH")
 stage_payload '$BSB'" >/dev/null 2>&1
 [ ! -d "$BSB/.claude/state" ] && [ ! -e "$BSB/.claude/memory/events.jsonl" ] &&
   [ ! -e "$BSB/.claude/memory/precompact-snapshot.md" ]
 check "staged payload carries no runtime state" $?
 [ -f "$BSB/CLAUDE.md" ] && [ -f "$BSB/.claude/settings.json" ] &&
-  [ -x "$BSB/hooks/git-guardian.sh" ] && [ -f "$BSB/skills/tdd.md" ]
+  [ -x "$BSB/hooks/git-guardian.sh" ] && [ -f "$BSB/.claude/skills/tdd/SKILL.md" ]
 check "staged payload carries CLAUDE.md, settings, executable hooks, skills" $?
 [ ! -e "$BSB/benchmark" ]
 check "staged payload never exposes the oracles to the agent" $?
@@ -1675,6 +1675,59 @@ check "citecheck still scans oracle ground truth (exemption is narrow)" $?
 check "power flags an underpowered design" $?
 
 rm -rf "$P/benchmark/results/_selftest_null" "$P/benchmark/results/_selftest_pos"
+
+section "Agent Skills conformance (v6.4)"
+
+# Until v6.4 all 24 skills were flat files in skills/*.md at repo root. That is
+# not Anthropic's install path, so Claude Code never indexed them, they never
+# appeared in any skill listing, and nothing loaded them. The `| Skill | Trigger |`
+# table in CLAUDE.md was not a mechanism — it was a sentence asking the model to
+# go read a file. Benchmark run v1-sonnet5 therefore tested a framework whose
+# largest layer was absent. These checks make that regression impossible.
+# Path per https://code.claude.com/docs/en/best-practices
+
+[ -d "$P/.claude/skills" ]
+check ".claude/skills/ exists (Anthropic's Agent Skills path)" $?
+
+n_sk=$(find "$P/.claude/skills" -mindepth 2 -maxdepth 2 -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')
+[ "$n_sk" -ge 20 ]
+check "skills are installed as SKILL.md (found $n_sk)" $?
+
+# The old layout must never come back. A flat skills/*.md is invisible to Claude
+# Code, and invisible is indistinguishable from absent.
+[ ! -d "$P/skills" ]
+check "no flat skills/ directory at repo root (the broken layout)" $?
+
+sk_bad_struct=0; sk_bad_fm=0; sk_bad_name=0; sk_thin_desc=0
+for d in "$P"/.claude/skills/*/; do
+  [ -d "$d" ] || continue
+  nm="$(basename "$d")"
+  f="$d/SKILL.md"
+  [ -f "$f" ] || { sk_bad_struct=$((sk_bad_struct+1)); continue; }
+  head -1 "$f" | grep -q '^---$' || { sk_bad_fm=$((sk_bad_fm+1)); continue; }
+  fm="$(sed -n '2,/^---$/p' "$f")"
+  printf '%s' "$fm" | grep -q '^name:' || sk_bad_fm=$((sk_bad_fm+1))
+  printf '%s' "$fm" | grep -q '^description:' || sk_bad_fm=$((sk_bad_fm+1))
+  [ "$(printf '%s' "$fm" | sed -n 's/^name:[[:space:]]*//p' | head -1)" = "$nm" ] ||
+    sk_bad_name=$((sk_bad_name+1))
+  # The description is what Claude matches against to decide whether to load the
+  # skill. A stub description is a skill that never fires.
+  [ "$(printf '%s' "$fm" | sed -n 's/^description:[[:space:]]*//p' | head -1 | wc -c | tr -d ' ')" -ge 40 ] ||
+    sk_thin_desc=$((sk_thin_desc+1))
+done
+[ "$sk_bad_struct" -eq 0 ]
+check "every skill directory contains SKILL.md" $?
+[ "$sk_bad_fm" -eq 0 ]
+check "every SKILL.md declares name + description frontmatter" $?
+[ "$sk_bad_name" -eq 0 ]
+check "every SKILL.md name matches its directory" $?
+[ "$sk_thin_desc" -eq 0 ]
+check "every skill description is substantive (>=40 chars, drives discovery)" $?
+
+# install.sh must not still copy a directory that no longer exists, and must not
+# copy skills twice now that they live under .claude/.
+! grep -qE '^for d in .*[^/]skills' "$P/install.sh"
+check "install.sh no longer copies a top-level skills/ directory" $?
 
 # ─── 8. Summary ───────────────────────────────────────────────────────────────
 TOTAL=$((PASS+FAIL))

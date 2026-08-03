@@ -43,7 +43,7 @@ bin/mythos-entropy clear   <task-id>            # testing only
 - N < 4 → the measure is noise.
 - Open-ended prose or code style → "meaning" isn't well-defined; entropy saturates.
 
-See `skills/semantic-entropy.md` for the full protocol, composition with CoVe/SC/GVU/BoN, and honest limits.
+See `.claude/skills/semantic-entropy/SKILL.md` for the full protocol, composition with CoVe/SC/GVU/BoN, and honest limits.
 
 ## Safety contract
 

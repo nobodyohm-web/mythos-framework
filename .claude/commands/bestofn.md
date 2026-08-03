@@ -30,7 +30,7 @@ Difficulty → N mapping (Snell §4.2):
 - A verifier is available (or can be written as a "rate 0-100" prompt).
 - You have a fleet or budget to sample N candidates.
 
-See `skills/best-of-n.md` for the full protocol, verifier-design guidance, and composition with CoVe/SC/Reflexion. Paper: Snell et al. 2024, arXiv:2408.03314.
+See `.claude/skills/best-of-n/SKILL.md` for the full protocol, verifier-design guidance, and composition with CoVe/SC/Reflexion. Paper: Snell et al. 2024, arXiv:2408.03314.
 
 ## Safety contract
 

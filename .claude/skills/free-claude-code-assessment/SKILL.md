@@ -1,3 +1,8 @@
+---
+name: free-claude-code-assessment
+description: E/D/C/S verdict on "free Claude Code" projects and OAuth-proxy safety. Use when the user asks about free alternatives, API proxies, or third-party Claude access.
+---
+
 # Free Claude Code — Honest Assessment
 
 > Load this skill when the user asks about "free claude code", free alternatives to Claude, NVIDIA NIM routing, OAuth proxies, or multi-agent fleets backed by cheap providers. Tier every claim. Do not flatter the projects.

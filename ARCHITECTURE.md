@@ -18,7 +18,7 @@ This document explains how Mythos is structured, why each layer exists, and how 
               │
               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│  L2 — SKILLS (skills/*.md, loaded on demand)                    │
+│  L2 — SKILLS (.claude/skills/<name>/SKILL.md, auto-discovered)  │
 │  Domain knowledge: epistemic-rigor, debug-detective, refactor,  │
 │  chain-of-verification, self-consistency, tot, gvu, ...         │
 └─────────────────────────────────────────────────────────────────┘

@@ -1,3 +1,8 @@
+---
+name: mcp-orchestrator
+description: Choosing and sequencing MCP tools, with graceful degradation. Use for cross-directory operations, persistent memory, or when an MCP server is unavailable.
+---
+
 # Skill — MCP Orchestrator
 
 > When to use which MCP tool, common workflows, and how to fail gracefully when a server is offline.

@@ -78,7 +78,7 @@ The theme: Mythos claimed rigour in three places where nothing enforced it. This
   - arXiv:2512.02731 was cited as *"Variance Inequality for Generator-Verifier-Updater"*. Actual title: **"Self-Improving AI Agents through Self-Play"** (Chojecki). The Variance Inequality is a *result inside* the paper, not its title.
   - arXiv:2601.12560 was cited as *"On the Open Challenges of Tool-Using LLMs"*. Actual title: **"Agentic Artificial Intelligence (AI): Architectures, Taxonomies, and Evaluation of Large Language Model Agents"** (Arunkumar V, Gangadharan G.R., Buyya).
   - The internal research notes had the correct titles all along; the public-facing doc had drifted. Note the direction of the failure: the artifact people *read* was the wrong one.
-- **Tree-of-Thoughts mis-attribution.** `bin/mythos-tot` and `skills/tot.md` cited a 2026 survey as ToT's source. Primary source restored: Yao et al., arXiv:2305.10601. The survey is retained as a secondary reference for architectural placement.
+- **Tree-of-Thoughts mis-attribution.** `bin/mythos-tot` and `.claude/skills/tot/SKILL.md` cited a 2026 survey as ToT's source. Primary source restored: Yao et al., arXiv:2305.10601. The survey is retained as a secondary reference for architectural placement.
 - **A pseudo-citation** in `specs/deep-evolution-plan-v2.md` formatted a section reference as if it were a paper title.
 
 ### Fixed — defects found by an adversarial audit of this very release `[E]`
@@ -95,7 +95,7 @@ reproducing command, then each finding adversarially refuted before it counted.
 - **`bin/mythos-gvu commit-update` had an inverted exit code.** A trailing
   `[ -n "$warning" ] && printf ...` made the false test the arm's exit status:
   a clean, decorrelated commit exited **1** while a self-judged one exited **0**
-  — backwards, in a tool `skills/gvu.md` recommends as a pre-merge gate. All
+  — backwards, in a tool `.claude/skills/gvu/SKILL.md` recommends as a pre-merge gate. All
   four existing checks redirected to `/dev/null` and never read the status.
 - **Semantic entropy graded confabulation as consensus at scale.** The tier was
   normalised by `ln(n_samples)`; since `H ≤ ln(K) ≤ ln(N)`, the score shrank as
@@ -127,8 +127,8 @@ level verification remains an open gap, stated here rather than papered over.
 
 ### Added
 - **`bin/mythos-citecheck`** — extracts every `arXiv:NNNN.NNNNN` in the repo together with the title and author asserted beside it, and verifies both against the arXiv API. Title matching uses a stop-word-filtered overlap coefficient (threshold 0.65) so honestly-abbreviated titles pass while unrelated titles score near zero; `§section` references and short terms-of-art are excluded from title matching. Ground truth is cached in `.claude/memory/citations.json` and committed, so CI verifies offline and deterministically. A non-blocking CI step re-checks the cache against live arXiv to catch upstream drift. **The self-test injects a fabricated citation and asserts the checker fires** — a verifier that never fires proves nothing.
-- **`bin/mythos-entropy` + `skills/semantic-entropy.md` + `/entropy`** — discrete semantic entropy (Farquhar, Kossen, Kuhn & Gal, **Nature** 630:625-630, 2024, doi:10.1038/s41586-024-07421-0). Closes the framework's largest epistemic gap: the E/D/C/S tier was **self-declared by the context that produced the claim** — the same correlated-noise failure GVU exists to break, but for confidence rather than verification. Samples are clustered by bidirectional entailment and `H = -Σ p(c)·ln p(c)` is computed over meanings. `from-sc` reuses an existing Self-Consistency run at zero extra sampling cost. **Refuses to compute while any sample is unclustered** (exit 65), because lumping unjudged samples together understates entropy and inflates confidence.
-- **`bin/mythos-judge` + `skills/judge-bias.md` + `/judge`** — debiased pairwise judging. Defends against three measured biases: **position bias** (Zheng et al., arXiv:2306.05685) via dual-order judging with remapped labels; **self-preference bias** (Panickssery, Bowman & Feng, arXiv:2404.13076) via authorship that is recorded but never shown to the judge; and **verbosity bias** via a reported length ratio. On order disagreement it returns `inconclusive` rather than breaking the tie — disagreement is evidence the judge is reading position, not content.
+- **`bin/mythos-entropy` + `.claude/skills/semantic-entropy/SKILL.md` + `/entropy`** — discrete semantic entropy (Farquhar, Kossen, Kuhn & Gal, **Nature** 630:625-630, 2024, doi:10.1038/s41586-024-07421-0). Closes the framework's largest epistemic gap: the E/D/C/S tier was **self-declared by the context that produced the claim** — the same correlated-noise failure GVU exists to break, but for confidence rather than verification. Samples are clustered by bidirectional entailment and `H = -Σ p(c)·ln p(c)` is computed over meanings. `from-sc` reuses an existing Self-Consistency run at zero extra sampling cost. **Refuses to compute while any sample is unclustered** (exit 65), because lumping unjudged samples together understates entropy and inflates confidence.
+- **`bin/mythos-judge` + `.claude/skills/judge-bias/SKILL.md` + `/judge`** — debiased pairwise judging. Defends against three measured biases: **position bias** (Zheng et al., arXiv:2306.05685) via dual-order judging with remapped labels; **self-preference bias** (Panickssery, Bowman & Feng, arXiv:2404.13076) via authorship that is recorded but never shown to the judge; and **verbosity bias** via a reported length ratio. On order disagreement it returns `inconclusive` rather than breaking the tie — disagreement is evidence the judge is reading position, not content.
 - **MCTS mode on `bin/mythos-tot`** — closes the MCTS upgrade deferred in `specs/007-reasoning-monster` ("deferred to v6.2"). `select` descends the tree by UCT — `mean + c·sqrt(ln(parent_visits)/visits)` (Kocsis & Szepesvári, 2006) — with unvisited children prioritised so every sibling is tried once before the tree deepens; `backprop` propagates a rollout reward from a node to the root; `best --robust` returns the most-visited root child, the standard MCTS answer criterion (a high mean off one lucky rollout is noise). Turns ToT from a static scored fan-out into a guided search that concentrates compute on branches that pay off. Applying MCTS to LLM reasoning follows arXiv:2406.03816 and arXiv:2410.01707. Fully backward compatible: `expand`/`score`/`best` are unchanged, and `visits`/`value_sum` default to 0 on pre-existing nodes.
 - **Router wiring for the v6.2 primitives** — `hooks/smart-router.sh` now surfaces `semantic-entropy` on uncertainty phrasings ("are you sure", "how confident"), `judge-bias` on A-vs-B phrasings ("which is better", "pick between"), `PAPERS.md` on citation work, and `tot` on search phrasings. A primitive nobody invokes does nothing; this is what moves them from *available* to *used*.
 - **Doc/code drift guard** — the README's headline counts are now asserted against the real file counts in the self-test. They had silently drifted for two releases (README advertised 274 tests / 18 CLIs / 20 skills while the repo shipped 309 / 20 / 22). CI additionally asserts the advertised test count against the actual run.
@@ -151,8 +151,8 @@ level verification remains an open gap, stated here rather than papered over.
 ## [6.1.0] — 2026-05-21 — Reasoning Revolution
 
 ### Added
-- **Reflexion** — `bin/mythos-reflexion` + `skills/reflexion.md` + `/reflexion`. Cross-attempt episodic memory loop. After a failed attempt, write a verbal reflection; future attempts recall it and prepend to prompt. Implements Shinn et al. NeurIPS 2023 (arXiv:2303.11366). 91% vs 80% pass@1 on HumanEval reported in the paper (an 11-point absolute gain).
-- **Adaptive Best-of-N** — `bin/mythos-bestofn` + `skills/best-of-n.md` + `/bestofn`. Compute-optimal routing: classify difficulty (1-5), sample N candidates accordingly, score with a verifier, pick highest. Implements Snell et al. 2024 (arXiv:2408.03314). 4× efficiency vs naive Best-of-N.
+- **Reflexion** — `bin/mythos-reflexion` + `.claude/skills/reflexion/SKILL.md` + `/reflexion`. Cross-attempt episodic memory loop. After a failed attempt, write a verbal reflection; future attempts recall it and prepend to prompt. Implements Shinn et al. NeurIPS 2023 (arXiv:2303.11366). 91% vs 80% pass@1 on HumanEval reported in the paper (an 11-point absolute gain).
+- **Adaptive Best-of-N** — `bin/mythos-bestofn` + `.claude/skills/best-of-n/SKILL.md` + `/bestofn`. Compute-optimal routing: classify difficulty (1-5), sample N candidates accordingly, score with a verifier, pick highest. Implements Snell et al. 2024 (arXiv:2408.03314). 4× efficiency vs naive Best-of-N.
 - **Self-Refine via `--iterations N` on `mythos-cove revise`** — Iterative critique-revise loop with convergence detection (stops when consecutive revisions are identical). Implements Madaan et al. NeurIPS 2023 (arXiv:2303.17651). Backward-compatible: no flag → single-shot behavior unchanged.
 - **Env-var helpers in `hooks/_lib.sh`** — `mythos_session_id` and `mythos_effort` read `$CLAUDE_CODE_SESSION_ID` / `$CLAUDE_EFFORT` exposed by Claude Code 2.x. Safe defaults: empty / "default" if unset.
 - **CLAUDE.md**: new section "Claude Code 2.x platform primitives" referencing `/goal`, `/ultrareview`, `/effort xhigh`. Marked `[C]` — composable, not reimplemented.
@@ -186,12 +186,12 @@ level verification remains an open gap, stated here rather than papered over.
 ### Added
 - **Fleet mode** — `bin/mythos-fleet` + `/fleet`. Spawn N parallel `claude -p --bare` workers with read-only defaults, mandatory budget cap, no auto-merge. Workers can route through `claude-code-router` to cheap/free providers.
 - **Safety contract**: `--bare`, `--no-session-persistence`, default `--allowedTools=Read,Grep,Glob`, `--max-budget-usd $1.00` cap, no auto-merge.
-- `skills/free-claude-code-assessment.md` — E/D/C/S verdict on "free Claude Code" projects (they're routing proxies, not free Claude).
+- `.claude/skills/free-claude-code-assessment/SKILL.md` — E/D/C/S verdict on "free Claude Code" projects (they're routing proxies, not free Claude).
 
 ## [5.4.0] — 2026-05-20 — Token Optimization + Multi-Provider Routing
 
 ### Added
-- **Terse mode** — `skills/terse-mode.md` + `/terse`. ~65% output-token reduction with no correctness loss.
+- **Terse mode** — `.claude/skills/terse-mode/SKILL.md` + `/terse`. ~65% output-token reduction with no correctness loss.
 - **Task-aware model routing**: 8 reasoning agents on Opus, `researcher` on Sonnet (I/O-bound).
 - `bin/mythos-tokens` — per-session token accounting from Claude Code transcripts.
 - `bin/mythos-route` + `/route` — read-only status/guidance for `claude-code-router` (multi-provider).

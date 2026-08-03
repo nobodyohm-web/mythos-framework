@@ -1,3 +1,8 @@
+---
+name: pacv
+description: Plan-Act-Correct-Verify cycle. Use for long-horizon tasks where the main risk is silent drift between what was planned and what is being built.
+---
+
 # Skill: Plan-Act-Correct-Verify (PACV) Cycle
 
 **Source:** MIT thesis "Stairway to Autonomy" — LLaMAR's plan-act-correct-verify loop for long-horizon planning. `[E]`
@@ -37,6 +42,6 @@
 
 ## Integration points
 
-- Pairs with `skills/gvu.md` — the GVU triad operationalizes ACT + VERIFY as Generator + Verifier.
-- Pairs with `skills/tot.md` — when PLAN itself is ambiguous, use Tree-of-Thoughts to branch-and-score candidates before committing.
+- Pairs with `.claude/skills/gvu/SKILL.md` — the GVU triad operationalizes ACT + VERIFY as Generator + Verifier.
+- Pairs with `.claude/skills/tot/SKILL.md` — when PLAN itself is ambiguous, use Tree-of-Thoughts to branch-and-score candidates before committing.
 - `bin/mythos-budget` should be checked between cycles to detect runaway loops.

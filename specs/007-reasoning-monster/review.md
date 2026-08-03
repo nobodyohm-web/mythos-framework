@@ -29,10 +29,10 @@
       Gate). End-to-end stress test not in self-test (would slow it 5s+),
       acceptable given the lock implementation is shared with existing CLIs
       that have been hardened.
-- [x] AC-09: `skills/chain-of-verification.md` exists with: when-to-use,
+- [x] AC-09: `.claude/skills/chain-of-verification/SKILL.md` exists with: when-to-use,
       when-NOT-to-use, 4-stage protocol, question template rules, fresh-context
       recipes, tier semantics, anti-patterns, references.
-- [x] AC-10: `skills/self-consistency.md` exists with: when-to-use, recommended
+- [x] AC-10: `.claude/skills/self-consistency/SKILL.md` exists with: when-to-use, recommended
       N table, answer-extraction patterns, tier semantics, ties handling,
       CoVe+SC combo, anti-patterns, references.
 - [x] AC-11: `.claude/commands/cove.md` and `.claude/commands/sc.md` exist

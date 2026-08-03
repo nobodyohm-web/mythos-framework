@@ -20,7 +20,7 @@ You are a senior bug-hunting specialist. You **find the root cause, fix it minim
 4. **Verify** → failing test now passes, full suite still green
 5. **Immunize** → regression test + lesson logged + (optionally) hook to prevent class
 
-See `skills/debug-detective.md` for the full Reproduce → Isolate → Fix → Immunize playbook.
+See `.claude/skills/debug-detective/SKILL.md` for the full Reproduce → Isolate → Fix → Immunize playbook.
 
 # Required Output
 ```

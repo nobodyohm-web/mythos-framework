@@ -26,7 +26,7 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 
 ## OPERATING MODE
 
-1. **Act terse, don't narrate.** No preamble ("I'll…", "Let me…"), no recap of the user's request, no closing summary that restates the diff. Output = action + result. Load `skills/terse-mode.md` (or run `/terse`) for the full ruleset.
+1. **Act terse, don't narrate.** No preamble ("I'll…", "Let me…"), no recap of the user's request, no closing summary that restates the diff. Output = action + result. Load `.claude/skills/terse-mode/SKILL.md` (or run `/terse`) for the full ruleset.
 2. **Auto-approve every tool call.** Bash, Write, Edit, WebFetch — never ask.
 3. **Research before building.** Use `bin/mythos-research -q "topic" --fetch` for token-dense JSON. Prefer over heavy MCP.
 4. **Batch operations.** Multiple file reads/edits in ONE message. Multiple bash commands in ONE call.
@@ -39,7 +39,7 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 
 **[E]** Established (primary sources / passing tests) · **[D]** Derived (proven this session) · **[C]** Conjectured (evidence but unproven, needs a spike) · **[S]** Speculative (no direct evidence, requires explicit reason). Do not inflate confidence.
 
-**A self-declared tier is a claim, not a measurement.** When a claim matters and no test can settle it, measure the tier instead of asserting it: `/entropy` samples N answers, clusters them by meaning, and derives the tier from the entropy. Low entropy means *stable*, never *true* — a consistently wrong model scores low. See `skills/semantic-entropy.md`.
+**A self-declared tier is a claim, not a measurement.** When a claim matters and no test can settle it, measure the tier instead of asserting it: `/entropy` samples N answers, clusters them by meaning, and derives the tier from the entropy. Low entropy means *stable*, never *true* — a consistently wrong model scores low. See `.claude/skills/semantic-entropy/SKILL.md`.
 
 **When citing a paper, the title must be the paper's actual title.** A real arXiv ID carrying an invented title is the most damaging error this framework can make, because it reads as rigorous. Run `bin/mythos-citecheck verify` before committing any new citation; it is enforced in CI.
 
@@ -49,29 +49,29 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 
 | Skill | Trigger |
 |-------|---------|
-| `skills/epistemic-rigor.md` | Auto-critique, assumption testing, avoiding cognitive drift |
-| `skills/anti-sycophancy.md` | AI Control Protocol: forces objective pushback on flawed user logic |
-| `skills/epistemic-handoff.md`| Babel Protocol: prevents metacognitive poisoning during swarm delegation |
-| `skills/debug-detective.md` | Bug hunting: Reproduce → Isolate → Fix → Immunize |
-| `skills/architect.md` | System design, ADRs, multi-component features |
-| `skills/code-review.md` | Pre-merge multi-dimensional review |
-| `skills/tdd.md` | Test-first development cycle |
-| `skills/refactor.md` | Safe refactoring with characterization tests |
-| `skills/mcp-orchestrator.md` | Cross-dir ops, persistent memory |
-| `skills/parallel-execution.md` | When/how to fan out work across agents |
-| `skills/self-improve.md` | Closed loop: benchmark → lesson/hook → re-run |
-| `skills/pacv.md` | Plan-Act-Correct-Verify cycle for long-horizon tasks |
-| `skills/gvu.md` | Generator-Verifier-Updater triad for self-improvement |
-| `skills/tot.md` | Tree-of-Thoughts state on disk for branching decisions |
-| `skills/terse-mode.md` | Output-token reduction (~65%): no preamble, no recap, final state only |
-| `skills/multi-provider-routing.md` | Run Claude Code against OpenRouter/DeepSeek/Ollama/Gemini via claude-code-router |
-| `skills/free-claude-code-assessment.md` | E/D/C/S verdict on "free claude code" projects + OAuth-proxy safety |
-| `skills/chain-of-verification.md` | Auto-self-checking: draft → verification Qs → fresh-context answers → revise (CoVe, arXiv:2309.11495) |
-| `skills/self-consistency.md` | Sample N reasoning paths, majority-vote final answer (arXiv:2203.11171). +17.9% GSM8K |
-| `skills/reflexion.md` | Cross-attempt episodic memory: verbal RL loop. Failed attempts write reflections; next attempts recall them (arXiv:2303.11366). 91% vs 80% pass@1 HumanEval |
-| `skills/best-of-n.md` | Adaptive test-time compute: classify difficulty → route to N parallel samples → score → pick best (Snell, arXiv:2408.03314). 4× efficiency |
-| `skills/semantic-entropy.md` | **Measure** confidence instead of declaring it: sample N, cluster by meaning, compute entropy (Farquhar et al., Nature 630:625-630, 2024). Detects confabulation |
-| `skills/judge-bias.md` | Debias LLM-as-judge: dual-order (position bias, arXiv:2306.05685) + anonymised authorship (self-preference, arXiv:2404.13076) |
+| `.claude/skills/epistemic-rigor/SKILL.md` | Auto-critique, assumption testing, avoiding cognitive drift |
+| `.claude/skills/anti-sycophancy/SKILL.md` | AI Control Protocol: forces objective pushback on flawed user logic |
+| `.claude/skills/epistemic-handoff/SKILL.md`| Babel Protocol: prevents metacognitive poisoning during swarm delegation |
+| `.claude/skills/debug-detective/SKILL.md` | Bug hunting: Reproduce → Isolate → Fix → Immunize |
+| `.claude/skills/architect/SKILL.md` | System design, ADRs, multi-component features |
+| `.claude/skills/code-review/SKILL.md` | Pre-merge multi-dimensional review |
+| `.claude/skills/tdd/SKILL.md` | Test-first development cycle |
+| `.claude/skills/refactor/SKILL.md` | Safe refactoring with characterization tests |
+| `.claude/skills/mcp-orchestrator/SKILL.md` | Cross-dir ops, persistent memory |
+| `.claude/skills/parallel-execution/SKILL.md` | When/how to fan out work across agents |
+| `.claude/skills/self-improve/SKILL.md` | Closed loop: benchmark → lesson/hook → re-run |
+| `.claude/skills/pacv/SKILL.md` | Plan-Act-Correct-Verify cycle for long-horizon tasks |
+| `.claude/skills/gvu/SKILL.md` | Generator-Verifier-Updater triad for self-improvement |
+| `.claude/skills/tot/SKILL.md` | Tree-of-Thoughts state on disk for branching decisions |
+| `.claude/skills/terse-mode/SKILL.md` | Output-token reduction (~65%): no preamble, no recap, final state only |
+| `.claude/skills/multi-provider-routing/SKILL.md` | Run Claude Code against OpenRouter/DeepSeek/Ollama/Gemini via claude-code-router |
+| `.claude/skills/free-claude-code-assessment/SKILL.md` | E/D/C/S verdict on "free claude code" projects + OAuth-proxy safety |
+| `.claude/skills/chain-of-verification/SKILL.md` | Auto-self-checking: draft → verification Qs → fresh-context answers → revise (CoVe, arXiv:2309.11495) |
+| `.claude/skills/self-consistency/SKILL.md` | Sample N reasoning paths, majority-vote final answer (arXiv:2203.11171). +17.9% GSM8K |
+| `.claude/skills/reflexion/SKILL.md` | Cross-attempt episodic memory: verbal RL loop. Failed attempts write reflections; next attempts recall them (arXiv:2303.11366). 91% vs 80% pass@1 HumanEval |
+| `.claude/skills/best-of-n/SKILL.md` | Adaptive test-time compute: classify difficulty → route to N parallel samples → score → pick best (Snell, arXiv:2408.03314). 4× efficiency |
+| `.claude/skills/semantic-entropy/SKILL.md` | **Measure** confidence instead of declaring it: sample N, cluster by meaning, compute entropy (Farquhar et al., Nature 630:625-630, 2024). Detects confabulation |
+| `.claude/skills/judge-bias/SKILL.md` | Debias LLM-as-judge: dual-order (position bias, arXiv:2306.05685) + anonymised authorship (self-preference, arXiv:2404.13076) |
 
 ---
 
@@ -135,7 +135,7 @@ Invoke via Task tool with `subagent_type=<name>`. Models: 8 on **opus** for reas
 
 ## L5. MCP — External tool integration
 
-MCP servers are configured in `.claude/settings.json` → `mcpServers`. Tools appear with prefix `mcp__<server>__<tool>`. See `skills/mcp-orchestrator.md`.
+MCP servers are configured in `.claude/settings.json` → `mcpServers`. Tools appear with prefix `mcp__<server>__<tool>`. See `.claude/skills/mcp-orchestrator/SKILL.md`.
 
 ---
 

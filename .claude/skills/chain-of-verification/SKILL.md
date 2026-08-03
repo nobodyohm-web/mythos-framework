@@ -1,3 +1,8 @@
+---
+name: chain-of-verification
+description: Draft, generate verification questions, answer them in a fresh context, then revise. Use before stating a factual claim a human will act on and that no test can settle.
+---
+
 # skill: chain-of-verification
 
 > Reduce hallucination by making Mythos auto-verify its own draft before answering.
@@ -105,5 +110,5 @@ catch in `tasks/lessons.md` — that's the compounding intelligence.
 
 - Dhuliawala et al. 2023. *Chain-of-Verification Reduces Hallucination in Large
   Language Models.* arXiv:2309.11495. ACL Findings 2024.
-- Related: `skills/epistemic-rigor.md`, `skills/anti-sycophancy.md`,
-  `skills/self-consistency.md`.
+- Related: `.claude/skills/epistemic-rigor/SKILL.md`, `.claude/skills/anti-sycophancy/SKILL.md`,
+  `.claude/skills/self-consistency/SKILL.md`.

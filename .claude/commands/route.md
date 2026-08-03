@@ -1,6 +1,6 @@
 # /route — Multi-Provider Routing
 
-Load `skills/multi-provider-routing.md` and report the current state to the user.
+Load `.claude/skills/multi-provider-routing/SKILL.md` and report the current state to the user.
 
 ## Workflow
 

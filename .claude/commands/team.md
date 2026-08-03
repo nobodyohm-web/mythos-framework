@@ -75,6 +75,6 @@ For escalation, ask the user explicitly: "This task would benefit from full Agen
 - Log final confidence to `tasks/confidence-log.md`.
 
 ## References
-- Skill: `skills/parallel-execution.md` (when to parallelize, how to merge)
+- Skill: `.claude/skills/parallel-execution/SKILL.md` (when to parallelize, how to merge)
 - Subagents: `.claude/agents/{planner,researcher,implementer,reviewer,tester}.md`
 - Anthropic docs: https://code.claude.com/docs/en/agent-teams

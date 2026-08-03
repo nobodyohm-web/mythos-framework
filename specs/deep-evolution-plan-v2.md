@@ -45,9 +45,9 @@ In parallel, v5.2 **formalizes** two patterns the literature established but Myt
 | `bin/mythos-budget` | CLI | (3) tool burn visibility |
 | `bin/mythos-gvu` | CLI | (4) GVU formalization |
 | `bin/mythos-tot` | CLI | (5) Tree-of-Thoughts state |
-| `skills/pacv.md` | Skill | Plan-Act-Correct-Verify (MIT LLaMAR) |
-| `skills/gvu.md` | Skill | GVU usage guide |
-| `skills/tot.md` | Skill | Tree-of-Thoughts usage |
+| `.claude/skills/pacv/SKILL.md` | Skill | Plan-Act-Correct-Verify (MIT LLaMAR) |
+| `.claude/skills/gvu/SKILL.md` | Skill | GVU usage guide |
+| `.claude/skills/tot/SKILL.md` | Skill | Tree-of-Thoughts usage |
 
 ## Acceptance criteria (test before commit)
 

@@ -8,7 +8,8 @@ The single source of truth for whether the framework is working.
 
 | Version | Checks | Pass | Date |
 |---------|--------|------|------|
-| 6.3.0 | 422 | **422 (100%)** | 2026-08-04 |
+| 6.4.0 | 430 | **430 (100%)** | 2026-08-04 |
+| 6.3.0 | 422 | 422 (100%) | 2026-08-04 |
 | 6.2.0 | 387 | 387 (100%) | 2026-08-03 |
 | 6.1.0 | 309 | 309 (100%) | 2026-05-21 |
 | 6.0.0 | 274 | 274 (100%) | 2026-05-21 |
@@ -19,7 +20,7 @@ The single source of truth for whether the framework is working.
 **Reproduce:**
 ```bash
 bash hooks/test-mythos.sh
-# → ✓ ALL CLEAR — 422/422 checks passed
+# → ✓ ALL CLEAR — 430/430 checks passed
 ```
 
 Tests cover: file layout, hook wiring, JSON validity, frontmatter on every agent, guard behavior under crafted inputs, marketplace CLIs, registry shape, dry-run install safety, token-optim CLIs, the subagent model policy (8 on Opus, 1 on Sonnet), the fleet safety contract (help text, dispatch error paths, exit codes, env isolation, state-dir lifecycle), CoVe state machine + iterations + convergence, Self-Consistency vote logic, Reflexion record/recall/tier discipline, Best-of-N init/record/choose/margin→tier, and `_lib.sh` env-var helpers. **v6.2 adds:** semantic-entropy Shannon values checked against hand-computed constants, the refusal to compute entropy on partially-clustered data, dual-order judge resolution (agreement, position-bias disagreement, self-preference capping), GVU generator/verifier decorrelation, README-vs-reality counter checks, and citation integrity against the arXiv API — including a **negative control** that injects a fabricated citation and asserts the checker fires.
@@ -50,13 +51,13 @@ bin/mythos-tokens session
 bin/mythos-tokens session
 ```
 
-The provider-side claim (running through `claude-code-router` to OpenRouter/DeepSeek/Ollama) does *not* preserve Claude's reasoning quality. We say so explicitly in `skills/free-claude-code-assessment.md` — labeled `[D]` derived from comparison runs on architectural tasks, not `[E]`.
+The provider-side claim (running through `claude-code-router` to OpenRouter/DeepSeek/Ollama) does *not* preserve Claude's reasoning quality. We say so explicitly in `.claude/skills/free-claude-code-assessment/SKILL.md` — labeled `[D]` derived from comparison runs on architectural tasks, not `[E]`.
 
 ## Efficacy — does Mythos actually help?
 
 Everything above measures whether the framework is **intact**. None of it
 measures whether it **helps**. A framework that changed nothing would score
-387/387, then 422/422, and tell you nothing.
+387/387, then 430/430, and tell you nothing.
 
 `bin/mythos-bench` settles that separately: a pre-registered, paired A/B where
 arm A is a bare task fixture and arm B is the same fixture plus the Mythos

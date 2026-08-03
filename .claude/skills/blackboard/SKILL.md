@@ -1,3 +1,8 @@
+---
+name: blackboard
+description: Durable cross-agent state via bin/mythos-blackboard. Use when several agents or sessions must share tier-tagged findings that outlive a single context window.
+---
+
 # Skill: Blackboard — Durable Inter-Agent Handoff
 
 **Auto-load triggers:** "blackboard", "share state across agents", "agent coordination", "parallel handoff", "cross-agent memory".

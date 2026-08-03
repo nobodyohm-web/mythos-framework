@@ -8,7 +8,7 @@ The user asked "is free-claude-code interesting? if yes, can we use it as multi-
 **Useful pattern (D-tier):** Claude Code's headless mode (`claude -p --bare --output-format json`) lets the main session spawn N parallel workers. Combined with `claude-code-router`, those workers can run on cheap/free providers while the orchestrator stays on first-party Anthropic. This is genuinely useful for embarrassingly parallel subtasks (docstrings, translations, boilerplate, file-by-file refactors).
 
 ## Functional Requirements
-1. **FR-1** — `skills/free-claude-code-assessment.md` provides an E/D/C/S-tiered, citation-backed verdict on every notable "free claude code" project. Includes safety warnings (OAuth proxies, rate-limit reality, TOS).
+1. **FR-1** — `.claude/skills/free-claude-code-assessment/SKILL.md` provides an E/D/C/S-tiered, citation-backed verdict on every notable "free claude code" project. Includes safety warnings (OAuth proxies, rate-limit reality, TOS).
 2. **FR-2** — `bin/mythos-fleet` orchestrates parallel `claude -p` workers. Subcommands: `dispatch`, `status`, `list`, `collect`, `clear`, `providers`.
 3. **FR-3** — Each dispatched worker writes meta (`.json`), stdout (`.out`), stderr (`.err`) to `.claude/state/fleet/<id>.*`. Atomic, never silently overwrites.
 4. **FR-4** — Safety contract: workers run with `--bare`, `--no-session-persistence`, mandatory `--max-budget-usd` (default $1.00), allowedTools defaults to read-only (`Read,Grep,Glob`). Caller must explicitly opt-in to write/exec.
@@ -24,7 +24,7 @@ The user asked "is free-claude-code interesting? if yes, can we use it as multi-
 - [ ] AC-04: `bin/mythos-fleet --provider deepseek dispatch "x"` refuses if `ccr` not running (returns 4).
 - [ ] AC-05: Default `--allowedTools` is read-only (`Read,Grep,Glob`); writing/Bash require explicit `--allow-tools`.
 - [ ] AC-06: Default `--max-budget-usd` is `1.00`; cannot be omitted.
-- [ ] AC-07: `skills/free-claude-code-assessment.md` exists and contains per-project E/D/C/S tiers + OAuth warning.
+- [ ] AC-07: `.claude/skills/free-claude-code-assessment/SKILL.md` exists and contains per-project E/D/C/S tiers + OAuth warning.
 - [ ] AC-08: Registry contains `free-claude-code-assessment`; `mythos-skill info` returns it.
 - [ ] AC-09: `hooks/test-mythos.sh` adds checks for the above; result is 245+/245+ ✓ ALL CLEAR.
 - [ ] AC-10: `CLAUDE.md` stays ≤ 150 lines.

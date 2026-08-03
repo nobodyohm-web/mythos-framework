@@ -1,3 +1,8 @@
+---
+name: self-improve
+description: Closed loop: benchmark, extract a lesson or hook, re-run. Use when a failure should change the system rather than only this session.
+---
+
 # Skill — Self-Improvement Loop
 
 > The closed loop that turns Mythos into a system that compounds: run benchmark → extract failures → write lessons/hooks → re-run → measure delta.

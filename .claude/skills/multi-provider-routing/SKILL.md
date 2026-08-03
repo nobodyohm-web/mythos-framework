@@ -1,3 +1,8 @@
+---
+name: multi-provider-routing
+description: Run Claude Code against OpenRouter, DeepSeek, Ollama or Gemini via claude-code-router. Use when the user asks about alternative providers, local models, or cost routing.
+---
+
 # Multi-Provider Routing — Free / Alternative AI Backends
 
 > Run Claude Code against any compatible backend (OpenRouter, DeepSeek, Ollama, Gemini, SiliconFlow, …) via the `claude-code-router` proxy. Mythos integrates as a thin status/helper layer; **never** flips routing silently.

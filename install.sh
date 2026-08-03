@@ -54,7 +54,7 @@ echo "🚀 Target: $TARGET"
 mkdir -p "$TARGET"
 
 # Core directories — copy only what exists in the source.
-for d in .claude bin hooks skills registry; do
+for d in .claude bin hooks registry; do
   [ -d "$SOURCE_DIR/$d" ] && cp -R "$SOURCE_DIR/$d" "$TARGET/"
 done
 

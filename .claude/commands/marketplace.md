@@ -71,7 +71,7 @@ bin/mythos-skill add \
   --summary "What it does" \
   --repo someuser/somerepo \
   --ref main \
-  --path skills/foo.md \
+  --path .claude/skills/foo/SKILL.md \
   --tags python,testing
 ```
 

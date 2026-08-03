@@ -6,20 +6,20 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 
 ### Chain-of-Verification (CoVe)
 - **Paper:** Dhuliawala et al., *"Chain-of-Verification Reduces Hallucination in Large Language Models"*, arXiv:2309.11495 (2023).
-- **Mythos implementation:** `bin/mythos-cove` + `skills/chain-of-verification.md` + `/cove`.
+- **Mythos implementation:** `bin/mythos-cove` + `.claude/skills/chain-of-verification/SKILL.md` + `/cove`.
 - **State machine:** `draft → plan → answer → revise`.
 - **Why it works:** decouples generation from self-verification. The verifier sees only the questions, not the draft, so it can't anchor on the draft's reasoning.
 
 ### Self-Consistency
 - **Paper:** Wang et al., *"Self-Consistency Improves Chain of Thought Reasoning in Language Models"*, arXiv:2203.11171 (2022).
-- **Mythos implementation:** `bin/mythos-sc` + `skills/self-consistency.md` + `/sc`.
+- **Mythos implementation:** `bin/mythos-sc` + `.claude/skills/self-consistency/SKILL.md` + `/sc`.
 - **State machine:** `init → record (N times) → vote`.
 - **Reported gain:** +17.9% on GSM8K, +11.0% on SVAMP, +12.2% on AQuA in the original paper.
 - **Why it works:** majority vote across diverse sampling paths filters out single-path errors.
 
 ### Reflexion (verbal reinforcement learning)
 - **Paper:** Shinn, Cassano, Berman, Gopinath, Narasimhan, Yao. *"Reflexion: Language Agents with Verbal Reinforcement Learning"*, arXiv:2303.11366 (2023). NeurIPS 2023.
-- **Mythos implementation:** `bin/mythos-reflexion` + `skills/reflexion.md` + `/reflexion`.
+- **Mythos implementation:** `bin/mythos-reflexion` + `.claude/skills/reflexion/SKILL.md` + `/reflexion`.
 - **State machine:** `record (per failure) → recall (next attempt) → list → clear`.
 - **Reported gain:** 91% pass@1 on HumanEval vs 80% for the previous GPT-4 state of the art (abstract) — an **11-point absolute gain**. Gains also on AlfWorld and HotpotQA. `[E]`
 - **Correction (v6.2):** this line previously read "+22% HumanEval pass@1 vs ReAct baseline (paper Table 2)". The abstract states no 22% figure for HumanEval and the comparison there is against GPT-4, not ReAct. Caught by an adversarial audit; the number was never checked because `mythos-citecheck` validates titles and authors, not quantitative claims.
@@ -33,7 +33,7 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 
 ### Adaptive Best-of-N (compute-optimal test-time scaling)
 - **Paper:** Snell, Lee, Xu, Kumar, *"Scaling LLM Test-Time Compute Optimally Can Be More Effective than Scaling Model Parameters"*, arXiv:2408.03314 (Aug 2024).
-- **Mythos implementation:** `bin/mythos-bestofn` + `skills/best-of-n.md` + `/bestofn`.
+- **Mythos implementation:** `bin/mythos-bestofn` + `.claude/skills/best-of-n/SKILL.md` + `/bestofn`.
 - **State machine:** `init (--difficulty) → record (candidate + score) → choose (highest, with margin → tier)`.
 - **Reported gain:** ~4× efficiency vs naive uniform-N Best-of-N at matched FLOPs. Under a FLOPs-matched evaluation, and **only on problems where the smaller base model already attains non-trivial success rates**, test-time compute can outperform a **14× larger model**. `[E]`
 - **Correction (v6.2):** this line previously named "PaLM 2-S" and "PaLM 2-L". The abstract names no model at all, and dropping the non-trivial-success-rate condition overstated the result.
@@ -42,7 +42,7 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 ### Semantic Entropy (measured confidence)
 - **Paper:** Farquhar, Kossen, Kuhn & Gal, *"Detecting hallucinations in large language models using semantic entropy"*, **Nature** 630:625-630 (2024). doi:10.1038/s41586-024-07421-0.
 - **Follow-up:** Kossen et al., *"Semantic Entropy Probes: Robust and Cheap Hallucination Detection in LLMs"*, arXiv:2406.15927 (2024).
-- **Mythos implementation:** `bin/mythos-entropy` + `skills/semantic-entropy.md` + `/entropy`.
+- **Mythos implementation:** `bin/mythos-entropy` + `.claude/skills/semantic-entropy/SKILL.md` + `/entropy`.
 - **State machine:** `init → record (N times) → cluster → entropy`, plus `from-sc` to reuse an existing Self-Consistency run.
 - **What it computes:** the discrete estimator `H = -Σ p(c)·ln p(c)` over semantic equivalence classes, where two answers share a class iff they bidirectionally entail each other. This is the variant the paper gives for black-box models with no token log-probs — our case behind an API.
 - **Why it matters here:** the E/D/C/S tier was self-declared by the context that produced the claim — the same correlated-noise failure GVU exists to break, but for *confidence* instead of *verification*. Entropy replaces the self-report with a measurement.
@@ -53,26 +53,26 @@ Every reasoning primitive in Mythos cites a paper. This document is the load-bea
 ### Generator-Verifier-Updater (GVU)
 - **Paper:** Chojecki, *"Self-Improving AI Agents through Self-Play"*, arXiv:2512.02731 (Dec 2025).
 - **Note on naming:** the *Variance Inequality* is a result **inside** that paper — the spectral stability condition on the GVU operator — not the paper's title. Mythos names the primitive after the result; the citation must name the paper.
-- **Mythos implementation:** `bin/mythos-gvu` + `skills/gvu.md`.
+- **Mythos implementation:** `bin/mythos-gvu` + `.claude/skills/gvu/SKILL.md`.
 - **Triad:** `record-generation → record-verification → commit-update`.
 - **Why it works:** the formal Variance Inequality says combined gen+verify noise must be bounded, but a self-judge correlates them. GVU forces a fresh-context Verifier (`reviewer` / `tester` subagent), breaking the correlation.
 
 ### Tree-of-Thoughts (ToT)
 - **Paper:** Yao et al., *"Tree of Thoughts: Deliberate Problem Solving with Large Language Models"*, arXiv:2305.10601 (2023).
-- **Mythos implementation:** `bin/mythos-tot` + `skills/tot.md`.
+- **Mythos implementation:** `bin/mythos-tot` + `.claude/skills/tot/SKILL.md`.
 - **CLI surface:** `init / expand / score / prune / best / show`, plus MCTS mode: `select` (UCT descent) and `backprop` (reward to root).
 - **MCTS mode (v6.2):** UCT selection — `mean + c·sqrt(ln(parent_visits)/visits)` (Kocsis & Szepesvári, 2006) — with unvisited children prioritised, and `best --robust` returning the most-visited root child (the standard MCTS answer criterion; a high mean off one lucky rollout is noise). Applying MCTS to LLM reasoning follows Zhang et al., *"ReST-MCTS*: LLM Self-Training via Process Reward Guided Tree Search"*, arXiv:2406.03816, and Gao et al., *"Interpretable Contrastive Monte Carlo Tree Search Reasoning"*, arXiv:2410.01707. Mythos implements the search bookkeeping only — the caller supplies the rollout reward. This closes the MCTS upgrade deferred in `specs/007-reasoning-monster`.
 - **State on disk:** each branch is a node with parent pointer + score, so the tree survives context resets.
 
 ### Blackboard (cross-agent state)
 - **Pattern reference:** InfiAgent (2023) and earlier blackboard-system literature (Engelmore & Morgan, 1988).
-- **Mythos implementation:** `bin/mythos-blackboard` + `skills/blackboard.md`.
+- **Mythos implementation:** `bin/mythos-blackboard` + `.claude/skills/blackboard/SKILL.md`.
 - **Surface:** `write / read / tail / list / clear`, with mandatory epistemic-tier tag (`--tier=E|D|C|S`).
 - **Why it matters:** subagent handoff via a single summary string loses raw evidence. The blackboard preserves it.
 
 ### Plan-Act-Correct-Verify (PACV)
 - **Pattern source:** generalization of ReAct (Yao et al., arXiv:2210.03629) + Reflexion (Shinn et al., arXiv:2303.11366).
-- **Mythos implementation:** `skills/pacv.md`.
+- **Mythos implementation:** `.claude/skills/pacv/SKILL.md`.
 - **Use case:** long-horizon tasks where the plan must adapt mid-execution.
 
 ## Hardening primitives

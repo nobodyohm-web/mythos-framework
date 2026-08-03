@@ -1,3 +1,8 @@
+---
+name: gvu
+description: Generator-Verifier-Updater triad. Use when self-improvement requires the verifier to be decorrelated from the generator that produced the work.
+---
+
 # Skill: Generator-Verifier-Updater (GVU) Triad
 
 **Source:** Chojecki, "Self-Improving AI Agents through Self-Play", arXiv:2512.02731v1 (Dec 2025). `[E]`

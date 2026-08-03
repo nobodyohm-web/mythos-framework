@@ -21,7 +21,7 @@ Run `bin/mythos-research --fetch` for:
 3. `"best CLI tools and MCP servers for [Host Domain] development"`
 
 ### PHASE 3: CUSTOM SKILL GENERATION
-Write a new skill file: `skills/host-domain.md`.
+Write a new skill file: `.claude/skills/host-domain/SKILL.md`.
 - Document exactly how you must behave to write code for this host.
 - List the specific architectural patterns to enforce.
 - Define what constitutes a "Critical Error" in this specific domain (e.g., for a trading bot: "Risk calculation error"; for a web app: "XSS vulnerability").

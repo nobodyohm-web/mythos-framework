@@ -1,3 +1,8 @@
+---
+name: terse-mode
+description: Output-token reduction: no preamble, no recap, final state only. Use when /terse is invoked or when output volume is the constraint.
+---
+
 # Terse Mode — Token-Efficient Communication
 
 > Active when `/terse` is invoked or this skill is loaded explicitly. Target: 60–75% reduction in output tokens with no loss of correctness.

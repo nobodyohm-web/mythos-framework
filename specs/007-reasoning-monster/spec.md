@@ -92,19 +92,19 @@ answer counts, and whether `vote` has been called.
 
 ### Skills + slash commands
 
-**FR-13.** `skills/chain-of-verification.md` MUST document the 4-stage protocol, when
+**FR-13.** `.claude/skills/chain-of-verification/SKILL.md` MUST document the 4-stage protocol, when
 to use CoVe (factual claims, list outputs, long-form), when NOT to use it (already-verified
 code with passing tests, trivial answers), and the prompt scaffolding for stages 2-4.
 
-**FR-14.** `skills/self-consistency.md` MUST document the N-sample procedure, the
+**FR-14.** `.claude/skills/self-consistency/SKILL.md` MUST document the N-sample procedure, the
 final-answer extraction rule, when SC is appropriate (discrete answer, reasoning task),
 and when it is not (code generation, open-ended writing where there is no single answer).
 
 **FR-15.** `.claude/commands/cove.md` MUST exist as a thin `/cove` wrapper that
-references `bin/mythos-cove` and `skills/chain-of-verification.md`.
+references `bin/mythos-cove` and `.claude/skills/chain-of-verification/SKILL.md`.
 
 **FR-16.** `.claude/commands/sc.md` MUST exist as a thin `/sc` wrapper that references
-`bin/mythos-sc` and `skills/self-consistency.md`.
+`bin/mythos-sc` and `.claude/skills/self-consistency/SKILL.md`.
 
 ### Infrastructure
 
@@ -136,8 +136,8 @@ peer-reviewed work).
 - [ ] AC-07: `bin/mythos-sc vote` with a 2-2 tie returns the tied answers under `ties`
       and tier C.
 - [ ] AC-08: Concurrent `bin/mythos-cove draft` calls do not corrupt state (lock test).
-- [ ] AC-09: `skills/chain-of-verification.md` exists with all FR-13 sections.
-- [ ] AC-10: `skills/self-consistency.md` exists with all FR-14 sections.
+- [ ] AC-09: `.claude/skills/chain-of-verification/SKILL.md` exists with all FR-13 sections.
+- [ ] AC-10: `.claude/skills/self-consistency/SKILL.md` exists with all FR-14 sections.
 - [ ] AC-11: `.claude/commands/cove.md` and `.claude/commands/sc.md` exist.
 - [ ] AC-12: `hooks/test-mythos.sh` gains ≥10 Reasoning Primitives checks, ALL pass.
 - [ ] AC-13: `registry/skills.json` contains both new entries at version 6.0.0.

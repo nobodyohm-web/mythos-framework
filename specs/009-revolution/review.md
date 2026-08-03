@@ -10,7 +10,7 @@
 - [x] AC-06: `bin/mythos-bestofn` rejects difficulty outside 1-5 → exit 64 — verified by test 7h.13.
 - [x] AC-07: `bin/mythos-cove revise --iterations 1` ≡ existing single-pass revise (backward compat) — verified by test 7h.16.
 - [x] AC-08: `bin/mythos-cove revise` with 2 identical revisions triggers "converged" — verified by test 7h.17.
-- [x] AC-09: `skills/reflexion.md` and `skills/best-of-n.md` exist with arXiv citations — verified by tests 7h.21.
+- [x] AC-09: `.claude/skills/reflexion/SKILL.md` and `.claude/skills/best-of-n/SKILL.md` exist with arXiv citations — verified by tests 7h.21.
 - [x] AC-10: `.claude/commands/reflexion.md` and `.claude/commands/bestofn.md` exist — verified by test 7h.21.
 - [x] AC-11: `hooks/_lib.sh` exposes `mythos_session_id` and `mythos_effort` that work whether env is set or unset — verified by test 7h.20 (4 sub-checks: callable, reads SET env, defaults when UNSET).
 - [x] AC-12: `hooks/test-mythos.sh` passes 100% with ≥10 new checks — **35 new checks added (274 → 309), all green.**

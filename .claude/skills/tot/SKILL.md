@@ -1,3 +1,8 @@
+---
+name: tot
+description: Tree-of-Thoughts and MCTS state on disk. Use for branching decisions where several approaches must be explored, scored and compared rather than picked upfront.
+---
+
 # Skill: Tree-of-Thoughts (ToT)
 
 **Primary source:** Yao et al., *"Tree of Thoughts: Deliberate Problem Solving with Large Language Models"*, arXiv:2305.10601 (2023). `[E]`

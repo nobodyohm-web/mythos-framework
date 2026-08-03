@@ -33,7 +33,7 @@ Usage:
   mythos-route help          This help
 
 Never modifies your shell, your rc files, or your packages.
-See: skills/multi-provider-routing.md
+See: .claude/skills/multi-provider-routing/SKILL.md
 EOF
 }
 
@@ -68,7 +68,7 @@ cmd_status() {
     echo "ANTHROPIC_BASE_URL: $(c_yellow custom) ($base)"
   fi
   echo
-  echo "Skill: skills/multi-provider-routing.md"
+  echo "Skill: .claude/skills/multi-provider-routing/SKILL.md"
 }
 
 cmd_providers() {
@@ -92,7 +92,7 @@ cmd_install() {
   npm install -g @anthropic-ai/claude-code
   npm install -g @musistudio/claude-code-router
 
-Then create ~/.claude-code-router/config.json — see skills/multi-provider-routing.md.
+Then create ~/.claude-code-router/config.json — see .claude/skills/multi-provider-routing/SKILL.md.
 
 mythos-route will NOT run these for you. Copy, review, run yourself.
 EOF

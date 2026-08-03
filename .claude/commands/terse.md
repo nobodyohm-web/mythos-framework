@@ -1,6 +1,6 @@
 # /terse — Activate Terse Mode
 
-Load `skills/terse-mode.md` and apply ALL rules for the rest of the session:
+Load `.claude/skills/terse-mode/SKILL.md` and apply ALL rules for the rest of the session:
 
 1. No preamble — start with the action.
 2. No recap of the user's request.
