@@ -42,3 +42,7 @@ build/
 # Logs
 *.log
 logs/
+
+# Benchmark run fragments are transient: mythos-bench concatenates them into
+# runs.jsonl and deletes them. Committing them mid-run captures a partial study.
+benchmark/results/*/frag-*.jsonl
