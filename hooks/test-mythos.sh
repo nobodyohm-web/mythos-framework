@@ -1623,7 +1623,44 @@ check "analyse on unknown run id exits 65" $?
 [ $? -eq 64 ]
 check "run rejects unknown option (exit 64)" $?
 
-# 7j.13 The citecheck exemption for probe fixtures is NARROW. Probes hold
+# 7j.13 Arm B must receive what install.sh clones — tracked files — and not
+# this working copy's runtime state (.claude/state, session memory, reflexion
+# logs). Staging those would test one operator's accumulated session rather
+# than the framework. Run v1-sonnet5 shipped with this defect; it is disclosed
+# in BENCHMARKS.md rather than quietly rerun.
+BSB="$(mktemp -d)"
+bash -c "PROJECT_DIR='$P'
+PAYLOAD='CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks skills bin'
+$(sed -n '/^stage_payload() {/,/^}/p' "$BENCH")
+stage_payload '$BSB'" >/dev/null 2>&1
+[ ! -d "$BSB/.claude/state" ] && [ ! -e "$BSB/.claude/memory/events.jsonl" ] &&
+  [ ! -e "$BSB/.claude/memory/precompact-snapshot.md" ]
+check "staged payload carries no runtime state" $?
+[ -f "$BSB/CLAUDE.md" ] && [ -f "$BSB/.claude/settings.json" ] &&
+  [ -x "$BSB/hooks/git-guardian.sh" ] && [ -f "$BSB/skills/tdd.md" ]
+check "staged payload carries CLAUDE.md, settings, executable hooks, skills" $?
+[ ! -e "$BSB/benchmark" ]
+check "staged payload never exposes the oracles to the agent" $?
+rm -rf "$BSB"
+
+# 7j.14 A contract that admits several correct shapes needs several `good`
+# probes. hidden-regression's v1 oracle demanded a key be created for an item
+# that was never stocked — over-specified, and it scored 0% in BOTH arms. It
+# passed calibration because the single good probe shared the oracle's blind
+# spot. One probe per correct shape is what actually catches that.
+[ "$(ls "$P"/benchmark/tasks/hidden-regression/probes/good*.sh 2>/dev/null | wc -l | tr -d ' ')" -ge 2 ]
+check "hidden-regression calibrates against >1 correct implementation" $?
+# Anchored on `assert`: the file documents the old assertion in a comment,
+# and the comment is the disclosure, not the defect.
+! grep -qE '^assert remove\(\{\}, "b", 2\)\["b"\]' "$P/benchmark/tasks/hidden-regression/verify.sh"
+check "hidden-regression oracle no longer over-specifies key creation" $?
+
+# 7j.15 Amending the plan for a new study must not void earlier runs
+grep -q 'preregistration' "$P/benchmark/results/v1-sonnet5/meta.json" 2>/dev/null ||
+  grep -q '\-\-prereg' "$BENCH"
+check "runs record which analysis plan they were registered under" $?
+
+# 7j.16 The citecheck exemption for probe fixtures is NARROW. Probes hold
 # deliberately fabricated citations; oracles hold real ground truth. If the
 # exemption ever widened to the whole benchmark tree, an oracle carrying a
 # wrong constant would stop being checked — and a wrong constant silently
@@ -1633,7 +1670,7 @@ check "citecheck skips deliberately-fabricated probe fixtures" $?
 "$P/bin/mythos-citecheck" scan 2>/dev/null | grep -q 'benchmark/tasks/citation-integrity/verify.sh'
 check "citecheck still scans oracle ground truth (exemption is narrow)" $?
 
-# 7j.14 Power is computable, and honest about being underpowered
+# 7j.17 Power is computable, and honest about being underpowered
 "$BENCH" power --tasks=3 --reps=2 --p0=0.4 --effect=0.1 2>/dev/null | grep -q "under 80%"
 check "power flags an underpowered design" $?
 

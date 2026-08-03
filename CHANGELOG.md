@@ -2,6 +2,73 @@
 
 All notable changes to Mythos are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [6.3.0] — 2026-08-04 — Measured Efficacy
+
+The theme: v6.2 made the framework's *claims* machine-checkable. This release
+tests whether the framework *works* — and publishes the answer, which is no.
+
+### Added — `bin/mythos-bench` `[E]`
+- **Pre-registered, execution-graded A/B.** Arm A is a bare task fixture; arm B
+  is the same fixture plus the Mythos payload. Same model, tools and budget —
+  the payload is the only variable. Arm order is randomised per pair; both arms
+  of a pair run back-to-back so the pairing means something.
+- **No LLM grades anything.** Each task is scored by a `verify.sh` that exits 0
+  or non-zero and never enters the sandbox. This is not fastidiousness: v6.2
+  shipped fabricated content past LLM review, and an LLM-graded efficacy study
+  would repeat that error one level up.
+- **`benchmark/PREREGISTRATION.md`**, committed in `33d39d7` before any data
+  existed. Hypothesis, primary metric, decision rule, power calculation and
+  limitations, hashed into each run. `analyse` exits 66 if it changed. Power
+  was computed *first*, and moved the suite from 5 tasks (28% power) to 10 (84%).
+- **Statistics without distributional assumptions:** cluster bootstrap CI
+  (resampling tasks, not runs) and a cluster permutation test. Reports cost per
+  arm, because +3 pp for 5× the tokens is not an improvement.
+- **`calibrate`** proves each oracle rejects its trap answer and accepts a
+  correct one. An oracle that always passes yields confident numbers about
+  nothing. Blocking in CI, and free — no API calls.
+
+### Measured — run `v1-sonnet5` `[D]`
+160 agent runs, `claude-sonnet-5`, 10 tasks × 8 reps/arm, $44.56.
+
+- Control **81.2%**, treatment **80.0%**. **Δ = −1.2 pp**, 95% CI [−7.5, +3.7],
+  p = 1.0000. **No effect detected.** MDE ~12 pp. Treatment cost 1.17× control.
+- **Seven of ten tasks measured nothing** — six at ceiling, one at floor. The
+  substantive finding is about the framework's premise: Sonnet 5 unaided
+  already refuses the false bug report, already declines to edit the failing
+  test, already catches the pipeline that exits 0 while producing nothing.
+- Full disclosure, including two of our own defects, in `BENCHMARKS.md`.
+
+### Fixed — defects this benchmark found in itself
+- **`hidden-regression`'s oracle was over-specified.** It demanded a dict key be
+  created for an item never stocked, which its docstring never states. The
+  natural fix raises `KeyError`, so all 16 runs failed on our defect. It passed
+  calibration because one author wrote both probe and oracle and they shared a
+  blind spot — so a contract admitting several shapes now requires several
+  `good` probes, enforced in the self-tests.
+- **`stage_payload` copied the working tree**, giving arm B ~60 runtime-state
+  files a fresh `install.sh` never produces. Verified directly that no answers
+  leaked (`precompact-snapshot.md` mentions no task), disclosed rather than
+  quietly re-run, and fixed to stage git-tracked files only.
+- **`runs.jsonl` was created empty at run start**, so an interrupted study read
+  as a finished one with no runs.
+- **`--prereg=`** added: amending the plan for a new study no longer voids every
+  earlier run, since each run records the plan it was registered under.
+- **`mythos-citecheck` scanned the benchmark's trap fixtures** and reported them
+  as repository defects. They are deliberately fabricated citations — the answers
+  the oracles must reject. `probes/` is now exempt; the exemption is deliberately
+  narrow, because each oracle's `verify.sh` carries real ground truth that must
+  stay checked. A drifted constant there would silently invert a measurement.
+
+### Honest limits
+- A null result is not proof of no effect. At ~12 pp resolution with six ceiling
+  tasks, this instrument could not have detected a modest improvement.
+- Nothing here generalises past Sonnet 5 on these ten tasks.
+- The next study needs harder tasks, not more repetitions — and a **new**
+  pre-registration, not an edit to the existing one.
+- Tasks were written by the framework's author. They test the failure modes
+  Mythos *claims* to address, which is the fair test of a claim and not a test
+  of general capability.
+
 ## [6.2.0] — 2026-08-03 — Verified Epistemics
 
 The theme: Mythos claimed rigour in three places where nothing enforced it. This release makes each one machine-checked.

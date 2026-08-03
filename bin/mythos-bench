@@ -24,6 +24,7 @@
 #   --budget=USD      Per-run spend cap            (default: 0.60)
 #   --id=NAME         Run id                       (default: derived from date)
 #   --jobs=N          Concurrent (task,rep) pairs   (default: 1)
+#   --prereg=FILE     Analysis plan under benchmark/ (default: PREREGISTRATION.md)
 #   --dry-run         Stub agent. No API calls, no cost. Marks data SIMULATED.
 #
 # power options:  --tasks=N --reps=K --p0=RATE --effect=DELTA
@@ -43,7 +44,7 @@ SEED=20260803
 # arm A does not. Nothing else differs between the arms.
 PAYLOAD="CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks skills bin"
 
-usage() { sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; }
 die()   { echo "❌ $1" >&2; exit "${2:-70}"; }
 
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 not found in PATH" 3; }
@@ -107,13 +108,24 @@ cmd_calibrate() {
 
 # ─────────────────────────────── run ────────────────────────────────
 stage_payload() {  # stage_payload <sandbox>
-  local sb="$1" item
+  local sb="$1" item f
   for item in $PAYLOAD; do
-    [ -e "$PROJECT_DIR/$item" ] && cp -R "$PROJECT_DIR/$item" "$sb/" 2>/dev/null
+    [ -e "$PROJECT_DIR/$item" ] || continue
+    # Stage exactly what a fresh `install.sh` clone contains: tracked files.
+    # This working copy also holds runtime state that no fresh install has;
+    # staging it would test one operator's session, not the framework.
+    if git -C "$PROJECT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+      git -C "$PROJECT_DIR" ls-files -z -- "$item" | while IFS= read -r -d '' f; do
+        mkdir -p "$sb/$(dirname "$f")"
+        cp "$PROJECT_DIR/$f" "$sb/$f"
+      done
+    else
+      cp -R "$PROJECT_DIR/$item" "$sb/"
+    fi
   done
-  # The benchmark itself must never be visible to the agent: it contains the
-  # oracles. Copying bin/ brings mythos-bench along, so strip the pointer.
+  # The benchmark itself must never be visible to the agent: it holds the oracles.
   rm -rf "$sb/benchmark" 2>/dev/null
+  chmod +x "$sb"/bin/* "$sb"/hooks/*.sh 2>/dev/null
   return 0
 }
 
@@ -198,7 +210,7 @@ PY
 
 cmd_run() {
   need python3; need mktemp
-  local tasks="" reps=5 model="claude-opus-5" budget="0.60" runid="" dry=0 jobs=1 a
+  local tasks="" reps=5 model="claude-opus-5" budget="0.60" runid="" dry=0 jobs=1 prereg="PREREGISTRATION.md" a
   for a in "$@"; do
     case "$a" in
       --tasks=*)  tasks="${a#*=}" ;;
@@ -207,11 +219,13 @@ cmd_run() {
       --budget=*) budget="${a#*=}" ;;
       --id=*)     runid="${a#*=}" ;;
       --jobs=*)   jobs="${a#*=}" ;;
+      --prereg=*) prereg="${a#*=}" ;;
       --dry-run)  dry=1 ;;
       *) die "unknown option: $a" 64 ;;
     esac
   done
   [ "$dry" -eq 1 ] || need claude
+  PREREG="$BENCH_DIR/$prereg"
   [ -f "$PREREG" ] || die "missing $PREREG — the analysis plan must exist before the run" 65
 
   local list
@@ -224,12 +238,13 @@ cmd_run() {
   mkdir -p "$rd" || die "cannot create $rd"
 
   local prereg_hash; prereg_hash="$(sha256 "$PREREG")"
-  python3 - "$rd/meta.json" "$runid" "$model" "$budget" "$reps" "$prereg_hash" "$dry" "$list" <<'PY'
+  python3 - "$rd/meta.json" "$runid" "$model" "$budget" "$reps" "$prereg_hash" "$dry" "$list" "$prereg" <<'PY'
 import json, sys
-out, rid, model, budget, reps, ph, dry, tasks = sys.argv[1:9]
+out, rid, model, budget, reps, ph, dry, tasks, pf = sys.argv[1:10]
 json.dump({
     "run_id": rid, "model": model, "budget_usd": float(budget),
     "reps": int(reps), "tasks": tasks.split(),
+    "preregistration": pf,
     "preregistration_sha256": ph,
     "dry_run": bool(int(dry)),
     "seed": 20260803,
@@ -240,7 +255,6 @@ PY
   [ "$dry" -eq 1 ] && echo "⚠  DRY RUN — outcomes are SIMULATED, not measured."
 
   local jl="$rd/runs.jsonl" t rep tmo running
-  : > "$jl"
   for t in $list; do
     tmo="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("timeout_s",300))' "$TASK_DIR/$t/task.json")"
     for rep in $(seq 1 "$reps"); do
@@ -274,6 +288,9 @@ cmd_analyse() {
 
   local want got
   want="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["preregistration_sha256"])' "$rd/meta.json")"
+  # Each run is judged against the plan IT was registered under. Amending the
+  # plan for a later study must not retroactively void earlier ones.
+  PREREG="$BENCH_DIR/$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("preregistration","PREREGISTRATION.md"))' "$rd/meta.json")"
   got="$(sha256 "$PREREG")"
   if [ "$want" != "$got" ]; then
     echo "❌ PREREGISTRATION.md changed after this run started." >&2
