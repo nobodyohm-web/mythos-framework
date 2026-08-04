@@ -50,3 +50,5 @@ benchmark/results/*/frag-*.jsonl
 # Raw agent transcripts: large, and they contain full session content. The
 # derived invocation signals live in runs.jsonl, which IS committed.
 benchmark/results/*/transcripts/
+.claude/memory/eval-metrics.jsonl
+.claude/memory/exec-metrics.jsonl
