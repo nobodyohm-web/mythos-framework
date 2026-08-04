@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Mythos are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
+All notable changes to Claude Code Framework are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
 ## [6.6.0] — 2026-08-04 — One Result, and What It Cost to Get
 

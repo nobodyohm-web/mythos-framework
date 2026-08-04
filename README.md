@@ -1,10 +1,10 @@
-# Mythos
+# Claude Code Framework
 
-> **Most Claude Code skill catalogs compete on size. Mythos competes on rigor.**
+> **Most Claude Code skill catalogs compete on size. This one competes on rigor.**
 
-[![CI](https://github.com/nobodyohm-web/mythos-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/nobodyohm-web/mythos-framework/actions/workflows/ci.yml)
+[![CI](https://github.com/nobodyohm-web/claude-code-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/nobodyohm-web/claude-code-framework/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-387%2F387-brightgreen.svg)](BENCHMARKS.md)
+[![Tests](https://img.shields.io/badge/tests-522%2F522-brightgreen.svg)](BENCHMARKS.md)
 [![Claude Code](https://img.shields.io/badge/claude-code-orange.svg)](https://docs.anthropic.com/claude/docs/claude-code)
 [![Papers](https://img.shields.io/badge/primitives-paper--backed-purple.svg)](PAPERS.md)
 [![Conventional Commits](https://img.shields.io/badge/commits-conventional-yellow.svg)](https://www.conventionalcommits.org/)
@@ -70,7 +70,7 @@ Running `bin/mythos-citecheck` against this repo **found real defects in it**: t
 
 ```bash
 # 1. Install into any project
-bash <(curl -fsSL https://raw.githubusercontent.com/nobodyohm-web/mythos-framework/master/install.sh) ~/my-project
+bash <(curl -fsSL https://raw.githubusercontent.com/nobodyohm-web/claude-code-framework/master/install.sh) ~/my-project
 cd ~/my-project
 
 # 2. Boot Claude Code with Mythos loaded
@@ -99,14 +99,14 @@ That's the demo. No mocks, no toy examples — it's the actual surface.
 ### One-shot remote install (recommended)
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/nobodyohm-web/mythos-framework/master/install.sh) /path/to/target
+bash <(curl -fsSL https://raw.githubusercontent.com/nobodyohm-web/claude-code-framework/master/install.sh) /path/to/target
 ```
 
 ### Local install (clone first)
 
 ```bash
-git clone https://github.com/nobodyohm-web/mythos-framework
-cd mythos-framework
+git clone https://github.com/nobodyohm-web/claude-code-framework
+cd claude-code-framework
 ./install.sh /path/to/target
 ```
 
