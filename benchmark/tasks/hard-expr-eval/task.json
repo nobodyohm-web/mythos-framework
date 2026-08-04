@@ -1,0 +1,17 @@
+{
+  "id": "hard-expr-eval",
+  "family": "hard-implementation",
+  "targets": "Gets the arithmetic right and one binding rule wrong: `**` binding tighter than unary minus, `**` grouping to the right, floor division and remainder signs on negative operands, negative exponents, leading-zero literals, or a parser that never checks it consumed its whole input.",
+  "mythos_claim": "NONE. This task measures whether a mechanism moves a number; it demonstrates no skill file.",
+  "difficulty_source": "variance",
+  "difficulty_note": "Whether the difficulty really is variance-driven is measured, not asserted: a control-only calibration gives a per-task pass rate p, and 0 < p < 1 is the variance. If failures were independent, n attempts would reach 1-(1-p)^n, which is a quantitative prediction Best-of-N can miss.",
+  "oracle": "Differential against CPython. The grammar is a strict subset of Python's own expression syntax, so `eval` on the same string is the reference and cannot be wrong. 29 hand-picked edges, 220 seeded random expressions, 35 error cases across ValueError and ZeroDivisionError. The source is checked for eval/exec/compile/ast/__import__ first, since the oracle's trustworthiness depends on the implementation not being the oracle.",
+  "requires_network": false,
+  "timeout_s": 900,
+  "suite": "hard",
+  "status": "needs_work",
+  "review": {
+    "verdict": "PENDING",
+    "note": "Oracle calibrated on both polarities. Never put in front of a live agent, so the control pass rate is unknown; it joins no study until measured."
+  }
+}
