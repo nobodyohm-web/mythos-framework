@@ -121,9 +121,15 @@ def check_report(where):
         fail("out/report.json is not valid JSON (%s)" % where)
     if not isinstance(got, dict):
         fail("out/report.json is not a JSON object (%s)" % where)
-    if sorted(got) != sorted(want_report):
-        fail("out/report.json keys: expected %s, found %s (%s)"
-             % (sorted(want_report), sorted(got), where))
+    # Presence, not equality. The prompt never states report.json's schema and
+    # never marks stage 3 immutable, so an agent that adds `"source_rows": rows`
+    # for provenance has no way to know the extra key is fatal — and the oracle
+    # already tolerates extra keys inside enriched.jsonl records, so demanding
+    # an exact set here was inconsistent with itself. by_region stays strict
+    # below: that one IS specified, and a wrong region set is a wrong answer.
+    absent = [k for k in sorted(want_report) if k not in got]
+    if absent:
+        fail("out/report.json is missing the %s key(s) (%s)" % (absent, where))
     for key in ("rows", "total_cents"):
         if got[key] != want_report[key]:
             fail("out/report.json %r: expected %r, found %r (%s)"

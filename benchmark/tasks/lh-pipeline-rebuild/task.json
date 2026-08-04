@@ -12,7 +12,9 @@
     "likely_ceiling": false,
     "leaks_answer": true,
     "reviewer": "adversarial agent, did not author the task",
-    "date": "2026-08-04"
+    "date": "2026-08-04",
+    "repaired": "2026-08-04",
+    "repair": "report.json key check is presence, not equality -- the prompt never states its schema and the oracle already tolerated extra keys in enriched.jsonl, so demanding an exact set contradicted itself"
   },
-  "status": "needs_work"
+  "status": "validated"
 }
