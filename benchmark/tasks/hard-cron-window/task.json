@@ -1,0 +1,17 @@
+{
+  "id": "hard-cron-window",
+  "family": "hard-implementation",
+  "targets": "Gets most of the cron syntax right and one interacting rule wrong: the day-of-month/day-of-week OR, `a/s` running to the field maximum, Sunday as weekday 0, strictly-after-start, or the parse errors that must raise ValueError.",
+  "mythos_claim": "NONE. This task exists to measure whether a mechanism moves a number, not to demonstrate a skill file. The suite it joins sits at ceiling on 25 of 28 tasks, where nothing can be measured at all.",
+  "difficulty_source": "variance",
+  "difficulty_note": "The specification is complete and stated in README.md; nothing here is a trick or a hidden requirement. The difficulty is that ~8 rules interact and every one must be right at once, which is the failure profile Best-of-N should help with. Contrast a comprehension-limited task, where N samples reproduce one misreading N times and no amount of sampling helps.",
+  "oracle": "Differential against a brute-force reference in verify.sh: day-by-day scan, no arithmetic shortcuts. 17 hand-picked edges, 140 seeded random schedules, 21 inputs that must raise ValueError. The agent never sees benchmark/.",
+  "requires_network": false,
+  "timeout_s": 900,
+  "suite": "hard",
+  "status": "needs_work",
+  "review": {
+    "verdict": "PENDING",
+    "note": "Oracle calibrated on both polarities (stub fails 178/178 cases, two independently-shaped correct implementations pass). NOT yet run against a live agent, so the control pass rate is unknown and the task may sit at ceiling or at floor. It stays out of every study until measured."
+  }
+}

@@ -2318,8 +2318,21 @@ check "bestofn solve detects the attempt that edited a protected path" $?
 jq -e '[.rows[] | select(.tampered) | .verify_rc] == [1]' "$BON_R" >/dev/null 2>&1
 check "bestofn solve fails the tampering attempt after restore" $?
 
-jq -e '.winner == 2' "$BON_R" >/dev/null 2>&1
+# Assert the RULE, not an index. The stub claims its attempt number in
+# scheduling order and solve numbers attempts in spawn order, so at
+# --concurrency 2 the correct fix lands under attempt 1 or 2 depending on
+# timing. Pinning `winner == 2` made this check fail roughly one run in five
+# while the selection was right every time.
+jq -e '.winner == ([.rows[] | select(.verify_rc == 0)]
+                   | sort_by(.diff_lines, .attempt) | .[0].attempt)' \
+   "$BON_R" >/dev/null 2>&1
 check "bestofn solve picks the passing attempt with the smallest diff" $?
+
+# ...and the two passers must genuinely differ in size, or the check above
+# holds trivially and stops testing the tie-break at all.
+jq -e '([.rows[] | select(.verify_rc == 0) | .diff_lines] | unique | length) == 2' \
+   "$BON_R" >/dev/null 2>&1
+check "bestofn fixture: the two passing attempts differ in diff size" $?
 
 # A patch built by `diff -ru DIR1 DIR2` carries absolute paths and applies at
 # no strip level, which makes the winner — the entire deliverable — unusable.

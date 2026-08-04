@@ -109,10 +109,16 @@ all_tasks() {  # all_tasks [suite] [--all]
   for d in "$TASK_DIR"/*/; do
     [ -f "$d/task.json" ] || continue
     if [ "$every" != "--all" ]; then
-      st="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("status","validated"))' "$d/task.json" 2>/dev/null)"
+      st="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("status","needs_work"))' "$d/task.json" 2>/dev/null)"
       # Allow-list, not a deny-list. A new status invented later must default to
       # excluded, or the next unreviewed task silently joins a live study --
       # which is how eighteen unreviewed tasks got committed in the first place.
+      #
+      # The MISSING key defaults to needs_work for the same reason. It used to
+      # default to "validated", which meant a task.json written without the
+      # field -- the easiest thing to forget when adding a task -- was enrolled
+      # in every study by default. That is the exact failure the paragraph
+      # above describes, left open in the one case where it is invisible.
       [ "$st" = "validated" ] || continue
     fi
     if [ -n "$want" ]; then
@@ -124,18 +130,27 @@ all_tasks() {  # all_tasks [suite] [--all]
 }
 
 # ─────────────────────────────── list ───────────────────────────────
-cmd_list() {
+cmd_list() {  # cmd_list [suite]
   need python3
-  local t
-  for t in $(all_tasks "" --all); do
-    python3 - "$TASK_DIR/$t/task.json" <<'PY'
+  # The suite argument used to be accepted and ignored, and the status was not
+  # shown at all -- so the only way to know what a study would actually enrol
+  # was to start one. That is how `--suite=capability` swept 21 tasks instead
+  # of 10, at $20.70. `list` now answers the question `run` would answer.
+  local want="${1:-}" t enrolled
+  for t in $(all_tasks "$want" --all); do
+    enrolled="  "
+    case " $(all_tasks "$want" | tr '\n' ' ') " in *" $t "*) enrolled="→ " ;; esac
+    python3 - "$TASK_DIR/$t/task.json" "$enrolled" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
-print("%-20s %s" % (d["id"], d["family"]))
-print("  traps:  %s" % d["targets"])
-print("  tests:  %s" % d["mythos_claim"])
+print("%s%-22s %-10s %-24s %s" % (
+    sys.argv[2], d["id"], d.get("status", "needs_work"),
+    d.get("suite", "capability"), d["family"]))
+print("     traps:  %s" % d["targets"])
 PY
   done
+  echo
+  echo "→ marks the tasks a run would enrol${want:+ for suite '$want'}; the rest are excluded by status."
 }
 
 # ──────────────────────────── calibrate ─────────────────────────────
