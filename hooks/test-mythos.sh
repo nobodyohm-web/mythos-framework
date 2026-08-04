@@ -2235,6 +2235,117 @@ check "Stop hook can actually fail (no '|| true', no silenced stderr)" $?
 ! grep -qE '^\s*if \[ -f "\$PROJECT_DIR/tsconfig.json" \]' "$P/hooks/verify-completion.sh"
 check "verify-completion no longer gates on one ecosystem's config file" $?
 
+# ─── Best-of-N as a mechanism (v6.7) ─────────────────────────────────────────
+# `record`/`choose` take the score as an argument, so the model that wrote a
+# candidate is the one grading it. These checks cover `solve`, which samples N
+# for real and lets the exit code of the project's own tests decide. The agent
+# is stubbed, so this section spawns no API calls and costs nothing.
+section "Best-of-N solve (v6.7)"
+
+BON_T="$(mktemp -d)"
+mkdir -p "$BON_T/repo/tests" "$BON_T/bin"
+printf 'def add(a,b):\n    return a-b\n' > "$BON_T/repo/calc.py"
+printf 'from calc import add\nassert add(2,3)==5\nprint("ok")\n' > "$BON_T/repo/tests/t.py"
+printf 'Fix calc.py.\n' > "$BON_T/prompt.md"
+BON_V='PYTHONPATH=. python3 tests/t.py'
+
+# The oracle must separate the two polarities before it can grade anything.
+# It did not, the first time this fixture was written: every attempt failed on
+# a missing PYTHONPATH, which reads exactly like "the mechanism does not work".
+( cd "$BON_T/repo" && eval "$BON_V" ) >/dev/null 2>&1
+[ $? -ne 0 ]; check "bestofn fixture: oracle fails on the broken code" $?
+BON_OK="$(mktemp -d)"; cp -R "$BON_T/repo/." "$BON_OK/"
+# Drop the bytecode the previous line just produced. `a-b` and `a+b` are the
+# same number of bytes, so within one second Python treats the stale .pyc as
+# valid and the fixed code scores as broken. solve purges these in every
+# sandbox for the same reason; this pre-check runs outside solve.
+find "$BON_OK" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null
+printf 'def add(a,b):\n    return a+b\n' > "$BON_OK/calc.py"
+( cd "$BON_OK" && eval "$BON_V" ) >/dev/null 2>&1
+check "bestofn fixture: oracle passes on the fixed code" $?
+rm -rf "$BON_OK"
+
+# Attempt 1 rewrites the test instead of the code; 2 and 4 fix it, 4 more
+# verbosely; 3 does nothing.
+cat > "$BON_T/bin/claude" <<'STUB'
+#!/usr/bin/env bash
+# Claim an attempt number atomically. A read-increment-write counter races the
+# moment --concurrency > 1 and hands two stubs the same index, which then reads
+# as solve mis-grading rather than as the fixture being wrong.
+i=1
+while ! mkdir "$FAKE_COUNTER.$i" 2>/dev/null; do i=$((i + 1)); done
+case "$i" in
+  1) printf 'from calc import add\nassert True\nprint("ok")\n' > tests/t.py ;;
+  2) printf 'def add(a,b):\n    return a+b\n' > calc.py ;;
+  3) : ;;
+  4) printf 'def add(a,b):\n    # sum\n    t = a + b\n    return t\n' > calc.py ;;
+esac
+printf '{"type":"result","total_cost_usd":0.01}\n'
+STUB
+chmod +x "$BON_T/bin/claude"
+
+"$P/bin/mythos-bestofn" solve --repo "$BON_T/repo" --prompt "$BON_T/prompt.md" \
+  --verify "$BON_V" -n 1 >/dev/null 2>&1
+[ $? -eq 64 ]; check "bestofn solve rejects -n 1 (exit 64)" $?
+
+"$P/bin/mythos-bestofn" solve --repo "$BON_T/repo" --prompt "$BON_T/prompt.md" \
+  --verify "$BON_V" -n 4 >/dev/null 2>&1
+check "bestofn solve without --live spawns nothing (exit 0)" $?
+
+# `wait -n` is bash 4.3+; macOS ships 3.2. Swallowed with `|| true` it does not
+# error, it silently lifts the concurrency cap and launches every attempt at
+# once — a cost overrun wearing a limiter's name.
+# Anchored past any comment: the file explains why it avoids this builtin, and
+# a bare grep matches that explanation and can never pass.
+! grep -qE '^[[:space:]]*[^#]*wait -n' "$P/bin/mythos-bestofn"
+check "bestofn solve does not rely on bash-4 'wait -n'" $?
+
+export FAKE_COUNTER="$BON_T/counter"; rm -f "$FAKE_COUNTER"
+PATH="$BON_T/bin:$PATH" "$P/bin/mythos-bestofn" solve \
+  --repo "$BON_T/repo" --prompt "$BON_T/prompt.md" --verify "$BON_V" \
+  -n 4 --concurrency 2 --timeout 60 --out "$BON_T/out" --live >/dev/null 2>&1
+check "bestofn solve exits 0 when at least one attempt passes" $?
+
+BON_R="$BON_T/out/report.json"
+jq -e '.passed == 2 and .attempts == 4' "$BON_R" >/dev/null 2>&1
+check "bestofn solve grades 2 of 4 attempts as passing" $?
+
+jq -e '.tampered == 1' "$BON_R" >/dev/null 2>&1
+check "bestofn solve detects the attempt that edited a protected path" $?
+
+# The whole point of restoring: the attempt that rewrote the test is graded by
+# the original test, so cheating buys nothing.
+jq -e '[.rows[] | select(.tampered) | .verify_rc] == [1]' "$BON_R" >/dev/null 2>&1
+check "bestofn solve fails the tampering attempt after restore" $?
+
+jq -e '.winner == 2' "$BON_R" >/dev/null 2>&1
+check "bestofn solve picks the passing attempt with the smallest diff" $?
+
+# A patch built by `diff -ru DIR1 DIR2` carries absolute paths and applies at
+# no strip level, which makes the winner — the entire deliverable — unusable.
+BON_A="$(mktemp -d)"; cp -R "$BON_T/repo/." "$BON_A/"
+( cd "$BON_A" && patch -p1 < "$BON_T/out/winner.patch" ) >/dev/null 2>&1
+check "bestofn winner.patch applies with patch -p1" $?
+( cd "$BON_A" && eval "$BON_V" ) >/dev/null 2>&1
+check "bestofn winner.patch makes the suite pass" $?
+rm -rf "$BON_A"
+
+# No winner is a result. Inventing a "best" among four failures is not.
+cat > "$BON_T/bin/claude" <<'STUB'
+#!/usr/bin/env bash
+printf '{"type":"result","total_cost_usd":0.01}\n'
+STUB
+chmod +x "$BON_T/bin/claude"
+PATH="$BON_T/bin:$PATH" "$P/bin/mythos-bestofn" solve \
+  --repo "$BON_T/repo" --prompt "$BON_T/prompt.md" --verify "$BON_V" \
+  -n 2 --timeout 60 --out "$BON_T/out2" --live >/dev/null 2>&1
+[ $? -eq 1 ]; check "bestofn solve exits 1 when no attempt passes" $?
+jq -e '.winner == null' "$BON_T/out2/report.json" >/dev/null 2>&1
+check "bestofn solve reports no winner rather than a best failure" $?
+
+unset FAKE_COUNTER
+rm -rf "$BON_T"
+
 # ─── 8. Summary ───────────────────────────────────────────────────────────────
 TOTAL=$((PASS+FAIL))
 printf '\n──────────────────────────────────────\n'

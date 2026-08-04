@@ -16,6 +16,9 @@
 # }
 #
 # Subcommands:
+#   solve   --repo DIR --prompt FILE --verify CMD [-n N] [--live]
+#                                         # THE MECHANISM: sample N for real,
+#                                         # grade by executing CMD, select
 #   init    <task-id> <prompt-file|-> --difficulty=N
 #                                         # record task + difficulty + N
 #   record  <task-id> <candidate-file|-> <score>
@@ -25,9 +28,22 @@
 #   show    <task-id>                     # full JSON state
 #   clear   <task-id>                     # remove state (testing only)
 #
-# This is a STATE MACHINE. The CALLER samples the N traces (via /fleet,
-# /sc, or repeated invocations with temperature > 0) and scores them
-# (via a verifier prompt). Mythos only stores and selects.
+# `solve` versus everything else here
+# -----------------------------------
+# init/record/choose are BOOKKEEPING, not measurement. `record` takes the score
+# as an ARGUMENT, so whoever calls it grades the candidate — and in practice
+# that caller is the model that wrote the candidate. A ledger of self-reported
+# scores looks like Best-of-N and selects on nothing.
+#
+# `solve` is the mechanism the paper actually describes. It creates N isolated
+# sandboxes, spawns N independent agents with NO shared context, restores the
+# protected test files from a pristine copy, then runs the project's own verify
+# command in each sandbox and selects on the exit code. No model judges
+# anything, including this one.
+#
+# Why it is not prose. A single forward pass cannot be its own best-of-five;
+# no instruction makes it one. This buys correctness with compute, and the
+# price is honest and reported: N agents, N times the cost.
 #
 # Difficulty → N table (from Snell §4.2):
 #   1 (trivial)  → N=1   (single shot)
@@ -41,8 +57,10 @@ PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 BON_DIR="$PROJECT_DIR/.claude/state/bestofn"
 mkdir -p "$BON_DIR"
 
-usage() { sed -n '2,35p' "$0" >&2; exit 64; }
-print_help() { sed -n '2,35p' "$0"; }
+# Line-number ranges rot the moment the header grows. Print from line 2 to the
+# first executable line, then drop that line.
+print_help() { sed -n '2,/^set -uo pipefail/p' "$0" | sed '$d'; }
+usage() { print_help >&2; exit 64; }
 
 validate_task() {
   local t="$1"
@@ -87,8 +105,361 @@ bon_unlock() {
   trap - EXIT
 }
 
+# ---------------------------------------------------------------------------
+# solve — sample N for real, grade by execution, select on the exit code.
+# ---------------------------------------------------------------------------
+
+# Last total_cost_usd in a stream-json transcript. Absent (budget cap hit
+# mid-stream, process killed) prints 0 rather than failing the run: a missing
+# cost must not be silently read as a free attempt, so `solve` reports the
+# per-attempt figure it parsed and never sums a 0 into a total it presents as
+# complete.
+parse_cost() {
+  python3 - "$1" <<'PY'
+import json, sys
+cost = None
+try:
+    for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(ev, dict) and ev.get("total_cost_usd") is not None:
+            cost = ev["total_cost_usd"]
+except OSError:
+    pass
+print("null" if cost is None else f"{float(cost):.4f}")
+PY
+}
+
+# Artefacts a test run leaves behind. Excluded from both the tie-break and the
+# emitted patch: a patch carrying __pycache__ does not apply cleanly, and a
+# tie-break that counts .pyc files ranks on how much the suite happened to
+# import rather than on how much the attempt changed.
+# shellcheck disable=SC2089
+DIFF_EXCLUDES="--exclude=.git --exclude=__pycache__ --exclude=*.pyc
+--exclude=node_modules --exclude=.pytest_cache --exclude=.mypy_cache
+--exclude=.coverage --exclude=htmlcov --exclude=target --exclude=dist"
+
+# A unified patch with a/ and b/ prefixes, so `patch -p1` and `git apply -p1`
+# both take it. `diff -ru DIR1 DIR2` writes the ABSOLUTE paths it was given
+# into the ---/+++ headers, and no strip level recovers a relative path from
+# that: the emitted patch simply does not apply, which quietly makes the
+# winner — the entire output of this command — unusable. Diffing two symlinks
+# named a and b from a common parent is what produces a portable header.
+# -N so files the attempt created appear instead of being dropped.
+rel_diff() {  # rel_diff <original> <sandbox>
+  local p
+  p="$(mktemp -d)" || return 70
+  ln -s "$1" "$p/a"
+  ln -s "$2" "$p/b"
+  # shellcheck disable=SC2086
+  ( cd "$p" && diff -ruN $DIFF_EXCLUDES a b 2>/dev/null )
+  rm -rf "$p"
+  return 0
+}
+
+# Size of an attempt's change, used only to break ties among attempts that
+# already passed. Never used to rank a failure above a pass.
+diff_size() {  # diff_size <original> <sandbox>
+  rel_diff "$1" "$2" | wc -l | tr -d ' '
+}
+
+# Do the protected paths still match the pristine copy? A `true` here is the
+# reason `restore` exists, and it is derived by comparing bytes, not by asking
+# the agent whether it touched the tests.
+protect_tampered() {  # protect_tampered <pristine-dir> <sandbox> <rel-paths...>
+  local pristine="$1" sb="$2"; shift 2
+  local rel
+  for rel in "$@"; do
+    [ -e "$pristine/$rel" ] || continue
+    if ! diff -r -q "$pristine/$rel" "$sb/$rel" >/dev/null 2>&1; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+cmd_solve() {
+  local repo="" prompt="" verify="" n=4 model="claude-opus-5" budget="2.00"
+  local timeout_s=1800 conc=4 live=0 keep=0 out=""
+  local protect_given=0
+  local protect=()
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --repo=*)        repo="${1#*=}" ;;
+      --repo)          shift; repo="${1:-}" ;;
+      --prompt=*)      prompt="${1#*=}" ;;
+      --prompt)        shift; prompt="${1:-}" ;;
+      --verify=*)      verify="${1#*=}" ;;
+      --verify)        shift; verify="${1:-}" ;;
+      -n=*|--n=*)      n="${1#*=}" ;;
+      -n|--n)          shift; n="${1:-}" ;;
+      --model=*)       model="${1#*=}" ;;
+      --model)         shift; model="${1:-}" ;;
+      --budget=*)      budget="${1#*=}" ;;
+      --budget)        shift; budget="${1:-}" ;;
+      --timeout=*)     timeout_s="${1#*=}" ;;
+      --timeout)       shift; timeout_s="${1:-}" ;;
+      --concurrency=*) conc="${1#*=}" ;;
+      --concurrency)   shift; conc="${1:-}" ;;
+      --protect=*)     protect_given=1; protect[${#protect[@]}]="${1#*=}" ;;
+      --protect)       shift; protect_given=1; protect[${#protect[@]}]="${1:-}" ;;
+      --out=*)         out="${1#*=}" ;;
+      --out)           shift; out="${1:-}" ;;
+      --live)          live=1 ;;
+      --keep)          keep=1 ;;
+      *) echo "❌ unknown flag: $1" >&2; exit 64 ;;
+    esac
+    shift || true
+  done
+
+  [ -z "$repo" ] || [ -z "$prompt" ] || [ -z "$verify" ] && {
+    echo "❌ solve requires --repo, --prompt and --verify" >&2; exit 64; }
+  [ -d "$repo" ] || { echo "❌ no such directory: $repo" >&2; exit 66; }
+  [ -f "$prompt" ] || { echo "❌ no such file: $prompt" >&2; exit 66; }
+  case "$n" in ''|*[!0-9]*) echo "❌ -n must be an integer" >&2; exit 64 ;; esac
+  if [ "$n" -lt 2 ] || [ "$n" -gt 16 ]; then
+    # N=1 is not Best-of-1, it is a single attempt wearing a selector's name.
+    echo "❌ -n must be 2..16 (got $n); for a single attempt call the agent directly" >&2
+    exit 64
+  fi
+  case "$conc" in ''|*[!0-9]*) conc=4 ;; esac
+  [ "$conc" -lt 1 ] && conc=1
+  [ "$conc" -gt "$n" ] && conc="$n"
+
+  repo="$(cd "$repo" && pwd)"
+  prompt="$(cd "$(dirname "$prompt")" && pwd)/$(basename "$prompt")"
+
+  # Default protection covers the usual test locations. Auto-detection that
+  # stays quiet is how a tampered suite gets graded as a pass, so the resolved
+  # list is always printed before anything runs.
+  if [ "$protect_given" -eq 0 ]; then
+    local cand
+    for cand in tests test spec specs __tests__ Makefile package.json pyproject.toml; do
+      [ -e "$repo/$cand" ] && protect[${#protect[@]}]="$cand"
+    done
+  fi
+
+  [ -z "$out" ] && out="$BON_DIR/solve-$(date -u +%Y%m%dT%H%M%SZ)"
+  mkdir -p "$out" || { echo "❌ cannot create --out: $out" >&2; exit 73; }
+
+  echo "── bestofn solve ──"
+  echo "  repo:        $repo"
+  echo "  prompt:      $prompt"
+  echo "  verify:      $verify"
+  echo "  attempts:    $n  (concurrency $conc)"
+  echo "  model:       $model   budget/attempt: \$$budget   timeout: ${timeout_s}s"
+  if [ "${#protect[@]}" -eq 0 ]; then
+    echo "  protected:   NONE — an attempt that edits its own tests will be graded by them"
+  else
+    echo "  protected:   ${protect[*]}  (restored from pristine before verify)"
+  fi
+  echo "  out:         $out"
+
+  if [ "$live" -ne 1 ]; then
+    echo
+    echo "DRY RUN — nothing spawned. This would run $n agents at up to \$$budget each"
+    echo "(ceiling \$$(python3 -c "print(f'{float('$budget')*$n:.2f}')")). Re-run with --live to execute."
+    return 0
+  fi
+
+  local pristine="$out/pristine"
+  mkdir -p "$pristine"
+  local rel
+  for rel in ${protect[@]+"${protect[@]}"}; do
+    if [ -e "$repo/$rel" ]; then
+      mkdir -p "$pristine/$(dirname "$rel")"
+      cp -R "$repo/$rel" "$pristine/$rel"
+    fi
+  done
+
+  local sbs=() pids=() rcs=() i
+  local running=0
+  for i in $(seq 1 "$n"); do
+    local sb
+    sb="$(mktemp -d)" || { echo "❌ mktemp failed" >&2; exit 70; }
+    # Faithful copy, including uncommitted work. A git clone would silently
+    # drop exactly the changes the task is usually about.
+    cp -R "$repo/." "$sb/" 2>/dev/null || true
+
+    # Purge Python bytecode caches. A .pyc is validated against the source's
+    # SIZE and mtime, and an edit like `return a-b` → `return a+b` changes
+    # neither at one-second granularity — so verify silently grades the code
+    # the attempt replaced. Caught by this project's own fixture, where the
+    # correct fix scored as a failure. Only regenerable caches are removed;
+    # node_modules and friends stay, because verify needs them to run.
+    find "$sb" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null
+    find "$sb" -type f -name '*.pyc' -delete 2>/dev/null
+    find "$sb" -type d -name .pytest_cache -prune -exec rm -rf {} + 2>/dev/null
+    sbs[$i]="$sb"
+
+    (
+      cd "$sb" || exit 70
+      claude -p "$(cat "$prompt")" \
+        --output-format stream-json --verbose \
+        --model "$model" \
+        --max-budget-usd "$budget" \
+        --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
+        --permission-mode acceptEdits \
+        < /dev/null > "$out/attempt-$i.jsonl" 2>"$out/attempt-$i.err"
+    ) &
+    pids[$i]=$!
+    echo "  → attempt $i spawned (pid ${pids[$i]})"
+
+    # NOT `wait -n`: it is bash 4.3+, and macOS ships bash 3.2, where it fails
+    # with "invalid option". Swallowed with `|| true` it does not raise an
+    # error — it silently lifts the concurrency cap and launches all N agents
+    # at once, which is a cost overrun disguised as a working limiter. Poll the
+    # pid table instead; it is portable and it actually blocks.
+    running=$((running + 1))
+    while [ "$running" -ge "$conc" ]; do
+      local live_now=0 j
+      for j in $(seq 1 "$i"); do
+        kill -0 "${pids[$j]}" 2>/dev/null && live_now=$((live_now + 1))
+      done
+      running="$live_now"
+      [ "$running" -ge "$conc" ] && sleep 2
+    done
+  done
+
+  # A per-attempt deadline needs a per-attempt clock; a single wait would let
+  # one hung agent consume the whole budget of patience.
+  local waited=0 alive=1
+  while [ "$alive" -eq 1 ]; do
+    alive=0
+    for i in $(seq 1 "$n"); do
+      if kill -0 "${pids[$i]}" 2>/dev/null; then alive=1; fi
+    done
+    [ "$alive" -eq 0 ] && break
+    if [ "$waited" -ge "$timeout_s" ]; then
+      echo "  ⏱  timeout ${timeout_s}s reached — killing stragglers"
+      for i in $(seq 1 "$n"); do kill -9 "${pids[$i]}" 2>/dev/null || true; done
+      break
+    fi
+    sleep 2; waited=$((waited + 2))
+  done
+  for i in $(seq 1 "$n"); do
+    wait "${pids[$i]}" 2>/dev/null; rcs[$i]=$?
+  done
+
+  echo
+  echo "── verify (protected paths restored first) ──"
+  local report="$out/report.json"
+  : > "$out/rows.tsv"
+  for i in $(seq 1 "$n"); do
+    local sb="${sbs[$i]}" tampered=0
+    if [ "${#protect[@]}" -gt 0 ] \
+       && protect_tampered "$pristine" "$sb" ${protect[@]+"${protect[@]}"}; then
+      tampered=1
+    fi
+    for rel in ${protect[@]+"${protect[@]}"}; do
+      if [ -e "$pristine/$rel" ]; then
+        # Both expansions are asserted non-empty: an empty pair here is
+        # `rm -rf /`, which Risk.md forbids and which no comment can prevent.
+        rm -rf "${sb:?refusing to restore into an empty sandbox path}/${rel:?refusing to restore an empty relative path}"
+        mkdir -p "$sb/$(dirname "$rel")"
+        cp -R "$pristine/$rel" "$sb/$rel"
+      fi
+    done
+
+    # Capture the change BEFORE running verify. Verify writes into the sandbox
+    # — __pycache__, .pytest_cache, coverage files — and measuring afterwards
+    # both pollutes the tie-break and puts build artefacts in the emitted
+    # patch. Measuring after restore is also what makes tampering worthless:
+    # the reverted test edits are not counted as a smaller diff.
+    local dsz cost vrc
+    rel_diff "$repo" "$sb" > "$out/diff-$i.patch"
+    dsz="$(wc -l < "$out/diff-$i.patch" | tr -d ' ')"
+
+    ( cd "$sb" && eval "$verify" ) > "$out/verify-$i.log" 2>&1
+    vrc=$?
+    cost="$(parse_cost "$out/attempt-$i.jsonl")"
+
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
+      "$i" "${rcs[$i]}" "$vrc" "$tampered" "$dsz" "$cost" >> "$out/rows.tsv"
+
+    local mark="✗"; [ "$vrc" -eq 0 ] && mark="✓"
+    local tmark=""; [ "$tampered" -eq 1 ] && tmark="  ⚠ touched a protected path"
+    printf '  %s attempt %-2s agent_rc=%-3s verify_rc=%-3s diff=%-6s cost=%s%s\n' \
+      "$mark" "$i" "${rcs[$i]}" "$vrc" "$dsz" "$cost" "$tmark"
+  done
+
+  python3 - "$out/rows.tsv" "$report" <<'PY'
+import json, sys
+rows = []
+for line in open(sys.argv[1]):
+    p = line.rstrip("\n").split("\t")
+    if len(p) != 6:
+        continue
+    rows.append({
+        "attempt": int(p[0]),
+        "agent_rc": int(p[1]),
+        "verify_rc": int(p[2]),
+        "tampered": p[3] == "1",
+        "diff_lines": int(p[4]),
+        "cost_usd": None if p[5] == "null" else float(p[5]),
+    })
+passed = [r for r in rows if r["verify_rc"] == 0]
+# Stated rule, applied in this order: passing only, then the smallest change,
+# then the lowest attempt number. Never a model's opinion, never the diff size
+# on its own.
+winner = min(passed, key=lambda r: (r["diff_lines"], r["attempt"])) if passed else None
+known = [r["cost_usd"] for r in rows if r["cost_usd"] is not None]
+out = {
+    "attempts": len(rows),
+    "passed": len(passed),
+    "pass_rate": (len(passed) / len(rows)) if rows else 0.0,
+    "tampered": sum(1 for r in rows if r["tampered"]),
+    "cost_usd_known": round(sum(known), 4),
+    "cost_unparsed_attempts": len(rows) - len(known),
+    "selection_rule": "verify_rc==0, then min diff_lines, then min attempt",
+    "winner": winner["attempt"] if winner else None,
+    "rows": rows,
+}
+json.dump(out, open(sys.argv[2], "w"), indent=2)
+print()
+print(f"  passed {len(passed)}/{len(rows)}   cost ${out['cost_usd_known']:.4f}"
+      + (f" (+{out['cost_unparsed_attempts']} attempt(s) with no parsed cost)"
+         if out["cost_unparsed_attempts"] else ""))
+if out["tampered"]:
+    print(f"  ⚠ {out['tampered']} attempt(s) modified a protected path; "
+          "restored before verify, so those verdicts stand")
+PY
+
+  local win
+  win="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["winner"] or "")' "$report")"
+
+  if [ -z "$win" ]; then
+    echo
+    echo "  ✗ no attempt passed. There is no winner and none is reported."
+    echo "    report: $report"
+    [ "$keep" -eq 1 ] && echo "    sandboxes kept: ${sbs[*]}"
+    [ "$keep" -ne 1 ] && for i in $(seq 1 "$n"); do rm -rf "${sbs[$i]:?}"; done
+    return 1
+  fi
+
+  cp "$out/diff-$win.patch" "$out/winner.patch"
+  echo
+  echo "  ★ winner: attempt $win"
+  echo "    patch:  $out/winner.patch    (git apply -p1 --directory=. < it)"
+  echo "    report: $report"
+  if [ "$keep" -eq 1 ]; then
+    echo "    sandboxes kept: ${sbs[*]}"
+  else
+    for i in $(seq 1 "$n"); do rm -rf "${sbs[$i]:?}"; done
+  fi
+  return 0
+}
+
 cmd="${1:-}"; shift || true
 case "$cmd" in
+  solve) cmd_solve "$@" ;;
+
   init)
     task="${1:-}"; src="${2:-}"
     [ -z "$task" ] || [ -z "$src" ] && usage
