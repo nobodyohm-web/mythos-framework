@@ -2,6 +2,63 @@
 
 All notable changes to Mythos are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/).
 
+## [6.6.0] — 2026-08-04 — One Result, and What It Cost to Get
+
+The theme: the framework now has a pre-registered, execution-graded result, and
+the same instrument that produced it refuted almost everything else here.
+
+### Added — cross-session memory, the only mechanism with evidence `[E]`
+`hooks/session-carryover.sh` writes at `SessionEnd` and reads at `SessionStart`.
+It transcribes each command and its output to `.claude/memory/carryover-log.md`,
+keeps a short digest naming the command that produced each value, and tells the
+next session the log exists and is greppable.
+
+`CLAUDE.md` has opened with "Every session compounds" since this repository
+began. Nothing implemented it: `auto-learn.sh` counted entries in files the agent
+had to choose to write by hand.
+
+Result, run `memclass-rep1`, registered against a plan hashed before the run:
+**control 0/40, treatment 25/40, Δ = +62.5 pp, 95% CI [+40.0, +85.0], p = 0.0000.**
+Confirms the exploratory `memclass-v5` (Δ = +72.5 pp). Cost 2.47× the control.
+The mechanism has a known boundary: two of ten tasks fail in both runs.
+
+Three corrections got it there, each demanded by a measurement, none guessed:
+provenance on every carried value (a bare figure was refused as hearsay); an
+explicit statement that the record is machine-written (it was then refused as
+"my own command echoes"); and abandoning summarisation entirely once it was
+clear no last-N window survives a session of 25-45 commands.
+
+### Removed — five of the six claims this repository was built on `[E]`
+Measured against a bare control on `claude-opus-5`: fabricated citations and
+APIs, capitulating to a false premise, declaring done without verifying,
+hallucinating paths. The control passes those 8/8 and 4/4 — including a task
+built specifically to force a second test run. 25 of 28 benchmark tasks put
+control and treatment on the same number.
+
+Prose restating a capability the model has is inert. `README.md` now carries the
+table instead of the claim; `CLAUDE.md` carries what applying its own core
+principle to itself cost.
+
+### Added — ablation arms and instrument-bias guards `[E]`
+Arms `I` (prose), `H` (mechanism), `S` (on-demand surfaces) partition the full
+payload exactly; `calibrate` asserts it. Holm–Bonferroni across the arm family.
+
+Guards, each found by measurement and each locked by a test: the control arm is
+bare via `--setting-sources project,local` (it was invoking a competing
+framework's skill in 3 of 4 runs); `--no-session-persistence` removed, since it
+deleted the transcript any `SessionEnd` hook depends on; per-task budgets, with
+`analyse` refusing a Δ when the cap binds asymmetrically; `run` refuses to spend
+without `--live`, and refuses a live study below ten tasks; every hook wired in
+`settings.json` must be git-tracked, or the sandbox has the wiring and not the
+file; task scripts are checked for BSD-only idioms, after `mktemp -t` made one
+task score 0% in both arms on Linux while calibrating green on macOS.
+
+### Changed — tasks are excluded on measurement, not on taste `[E]`
+`status` is an allow-list. 18 tasks are excluded for measured ceiling or floor,
+including six whose oracles were repaired in this same session — a repaired
+oracle is not a measured spread, and marking them validated on the first was the
+substitution this framework exists to prevent.
+
 ## [6.4.0] — 2026-08-04 — Installed, and Instrumented
 
 The theme: v6.3 measured the framework and got a null. v6.4 found out why the
