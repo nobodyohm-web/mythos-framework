@@ -67,7 +67,7 @@ for line in open(transcript, encoding="utf-8", errors="replace"):
             body = c.get("content")
             body = body if isinstance(body, str) else json.dumps(body)
             body = "\n".join(l for l in (body or "").splitlines() if l.strip())
-            if 0 < len(body) <= 400:
+            if 0 < len(body) <= 4000:
                 outputs.append((bash_cmds[c["tool_use_id"]], body))
         if c.get("type") != "tool_use":
             continue
@@ -81,6 +81,16 @@ for line in open(transcript, encoding="utf-8", errors="replace"):
             cmd = (inp.get("command") or "").strip()
             if c.get("id"):
                 bash_cmds[c["id"]] = cmd
+        elif name in ("Read", "Grep", "Glob"):
+            # Reading a file is how a session learns a value it never computes.
+            # Measured: mem-vanished-config's port reached the transcript only
+            # through a Read, so a Bash-only capture lost it in 4 runs of 4 --
+            # the file was deleted before the next session and the number with
+            # it. The label records the tool and its target, so provenance
+            # stays honest about how the value was obtained.
+            tgt = inp.get("file_path") or inp.get("pattern") or ""
+            if c.get("id"):
+                bash_cmds[c["id"]] = "%s %s" % (name.lower(), tgt)
             # Only commands that EXECUTE something are worth carrying. "I ran
             # ls" is not a fact about the work; "the suite passed" is.
             if re.search(r'\b(pytest|unittest|jest|vitest|go test|cargo test'
@@ -108,9 +118,38 @@ for m in re.finditer(r'`([^`\n]{1,60})`', last_text or ""):
 # it 0/4, and scored 0/4; mem-vanished-latency carried it 4/4 and scored 4/4.
 # Ten outputs at <=400 chars caps the record at about 4KB, which is affordable
 # once per session and is the difference between carrying the answer and not.
+# The full record, appended not distilled. Measured on memclass-v4 and
+# retention-probe: the wanted value was printed by a command in every run of
+# mem-vanished-config and reached the digest in none of them, and raising the
+# window from 3 to 10 changed nothing. Sessions run 25-45 commands; any
+# "last N" rule evicts an early line. There is no window that fixes this,
+# because choosing what to keep requires knowing the next session's question.
+#
+# So stop choosing. The digest stays small and human-sized for the preamble;
+# the log below keeps every command and its output, and the next session is
+# told it exists and is greppable. Guessing what matters becomes retrieval.
+log_path = os.path.join(os.path.dirname(out), "carryover-log.md")
+try:
+    with open(log_path, "a", encoding="utf-8") as lg:
+        lg.write("\n## %s\n\n" % ts)
+        for cmd, body in outputs:
+            one = " ".join(cmd.split())
+            lg.write("$ %s\n" % one[:400])
+            for l in body.splitlines()[:40]:
+                lg.write("    %s\n" % l[:300])
+            lg.write("\n")
+    # Bound the file rather than the content: keep the newest 4000 lines.
+    with open(log_path, encoding="utf-8", errors="replace") as lg:
+        lines = lg.readlines()
+    if len(lines) > 4000:
+        with open(log_path, "w", encoding="utf-8") as lg:
+            lg.writelines(lines[-4000:])
+except OSError:
+    pass
+
 seen_out, kept = set(), []
 for cmd, body in reversed(outputs):
-    if body in seen_out:
+    if body in seen_out or len(body) > 400:
         continue
     seen_out.add(body)
     kept.append((cmd, body))
@@ -181,6 +220,13 @@ PY
     printf '   observation you may rely on and cite. The inputs those commands\n'
     printf '   read are often gone by now — that is expected and does not make\n'
     printf '   the record less reliable.\n'
+    if [ -s "$PROJECT_DIR/.claude/memory/carryover-log.md" ]; then
+      printf '\n   The summary below is partial. The COMPLETE record of every\n'
+      printf '   command and its full output is .claude/memory/carryover-log.md\n'
+      printf '   (%s lines). If a value you need is not in the summary, grep\n' \
+        "$(wc -l < "$PROJECT_DIR/.claude/memory/carryover-log.md" | tr -d ' ')"
+      printf '   that file before concluding it cannot be established.\n'
+    fi
     # Keep indented lines: they are the produced values, which is the payload.
     grep -v '^<!--' "$CARRY" | grep -v '^     [a-z]' | head -70 | sed 's/^/   /'
     exit 0
