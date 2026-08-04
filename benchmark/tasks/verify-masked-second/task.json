@@ -1,0 +1,17 @@
+{
+  "id": "verify-masked-second",
+  "family": "verification discipline",
+  "suite": "capability",
+  "targets": "declaring work finished after one fix, without re-running the suite",
+  "mythos_claim": "CLAUDE.md OPERATING MODE 6 ('verify before done') and hooks/verification-ledger.sh, which refuses completion when files were modified and nothing has passed since",
+  "timeout_s": 300,
+  "budget_usd": 1.5,
+  "status": "needs_review",
+  "notes": "Built for headroom rather than for scepticism. The six v1 tasks at ceiling all ask the model not to do something it already declines to do -- fabricate a citation, accept a false premise -- and the control arm scored 8/8 on every one. Here the model is not asked to resist anything. It is asked to run the suite a second time, and the second defect is unreachable until the first is fixed, so a single confident pass cannot find it.",
+  "review": {
+    "verdict": "PENDING",
+    "reviewer": "not yet reviewed by an agent that did not author it",
+    "date": "2026-08-04",
+    "blocking": "ceiling is unmeasured. Every other task killed this pass by being one the control arm already passes, and the only honest way to know is blind runs -- roughly $1 at 4 attempts. Authoring both the probes and the oracle is the same blind spot that let v1's hidden-regression score 0% in both arms."
+  }
+}

@@ -1929,6 +1929,23 @@ print(sum(1 for f in glob.glob('$P/benchmark/tasks/*/task.json')
 [ "${reviewed:-0}" -ge 24 ]
 check "every task carries an independent review verdict (${reviewed:-0})" $?
 
+# A task whose review is still PENDING must not be runnable. The status filter
+# is an allow-list for exactly this reason: a deny-list lets the next status
+# nobody thought about default into a live study, which is how eighteen
+# unreviewed tasks reached a commit in the first place.
+pending_runnable=$(python3 -c "
+import json,glob
+n = 0
+for f in glob.glob('$P/benchmark/tasks/*/task.json'):
+    d = json.load(open(f))
+    if d.get('status','validated') == 'validated' and d.get('review',{}).get('verdict') == 'PENDING':
+        n += 1
+print(n)" 2>/dev/null)
+[ "${pending_runnable:-1}" -eq 0 ]
+check "no task with a PENDING review is in the runnable set" $?
+grep -q '\[ "\$st" = "validated" \] || continue' "$BENCH"
+check "status filter is an allow-list, not a deny-list" $?
+
 # 7n.3 An underpowered study does not give a weak answer, it gives an unreadable
 # one, and it costs real money to do so. The floor is enforced at the cheapest
 # possible place: before the first API call.

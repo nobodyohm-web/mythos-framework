@@ -110,7 +110,10 @@ all_tasks() {  # all_tasks [suite] [--all]
     [ -f "$d/task.json" ] || continue
     if [ "$every" != "--all" ]; then
       st="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("status","validated"))' "$d/task.json" 2>/dev/null)"
-      [ "$st" = "needs_work" ] && continue
+      # Allow-list, not a deny-list. A new status invented later must default to
+      # excluded, or the next unreviewed task silently joins a live study --
+      # which is how eighteen unreviewed tasks got committed in the first place.
+      [ "$st" = "validated" ] || continue
     fi
     if [ -n "$want" ]; then
       s="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("suite","capability"))' "$d/task.json" 2>/dev/null)"
