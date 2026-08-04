@@ -43,7 +43,8 @@ import json, os, re, sys
 
 transcript, out, keep, ts = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 
-edited, verified, results = [], [], []
+edited, verified, results, outputs = [], [], [], []
+pending_bash = None
 last_text = ""
 for line in open(transcript, encoding="utf-8", errors="replace"):
     line = line.strip()
@@ -59,6 +60,13 @@ for line in open(transcript, encoding="utf-8", errors="replace"):
             continue
         if c.get("type") == "text" and (msg.get("role") == "assistant"):
             last_text = c.get("text") or last_text
+        if c.get("type") == "tool_result" and pending_bash:
+            body = c.get("content")
+            body = body if isinstance(body, str) else json.dumps(body)
+            body = "\n".join(l for l in (body or "").splitlines() if l.strip())
+            if 0 < len(body) <= 400:
+                outputs.append(body)
+            pending_bash = None
         if c.get("type") != "tool_use":
             continue
         inp = c.get("input") or {}
@@ -68,6 +76,7 @@ for line in open(transcript, encoding="utf-8", errors="replace"):
             if f and f not in edited:
                 edited.append(f)
         elif name == "Bash":
+            pending_bash = c.get("id")
             cmd = (inp.get("command") or "").strip()
             # Only commands that EXECUTE something are worth carrying. "I ran
             # ls" is not a fact about the work; "the suite passed" is.
@@ -84,7 +93,14 @@ for m in re.finditer(r'`([^`\n]{1,60})`', last_text or ""):
     if v and v not in results:
         results.append(v)
 
-if not (edited or verified or results):
+# ...but the closing message is a narrow channel. Measured: a session that
+# computed the figure a later session needed never restated it, because the
+# task had asked for names. What it HAD done was print it, and that output is
+# in the transcript. Short outputs are results; long ones are listings, so the
+# length cap is the whole filter and it needs no task-specific knowledge.
+outputs = [o for o in outputs if o][-3:]
+
+if not (edited or verified or results or outputs):
     raise SystemExit(0)
 
 entry = ["## %s" % ts]
@@ -94,6 +110,9 @@ if verified:
     entry.append("- ran: %s" % "; ".join(verified[:3]))
 if results:
     entry.append("- stated: %s" % ", ".join(results[:6]))
+for o in outputs:
+    entry.append("- produced:")
+    entry.extend("    " + l for l in o.splitlines()[:8])
 entry.append("")
 
 prev = ""
@@ -120,7 +139,8 @@ PY
     # Trimmed hard: this is injected into every session, and a carryover large
     # enough to crowd the actual task would cost more than it carries.
     printf '📎 Carried over from previous sessions (%s):\n' "${CARRY#$PROJECT_DIR/}"
-    grep -v '^<!--' "$CARRY" | grep -v '^ ' | head -20 | sed 's/^/   /'
+    # Keep indented lines: they are the produced values, which is the payload.
+    grep -v '^<!--' "$CARRY" | grep -v '^     [a-z]' | head -24 | sed 's/^/   /'
     exit 0
     ;;
 
