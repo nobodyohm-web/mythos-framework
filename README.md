@@ -11,7 +11,7 @@
 
 Every reasoning primitive cites a paper — and **the citations are verified against the arXiv API in CI**, because "we cite papers" is worthless as a claim if nothing checks it. Every claim has a test. Hallucinations and prompt injections are caught at the shell layer, **before they reach your model.** Confidence is *measured* (semantic entropy), not self-declared. Cross-agent state lives on disk, not in fragile context.
 
-**444/444 self-tests pass.** 25 native CLIs · 9 subagents · 24 skills · 21 hooks · 30 commands · 25 papers verified against arXiv. Zero auto-merge.
+**496/496 self-tests pass.** 25 native CLIs · 9 subagents · 24 skills · 22 hooks · 30 commands · 25 papers verified against arXiv. Zero auto-merge.
 
 ---
 
@@ -225,7 +225,7 @@ Routing rules codified in `specs/004-token-optim-routing/spec.md`.
 
 ---
 
-## The 20 hooks
+## The hooks
 
 Defenses on every Claude Code lifecycle event. Each has a crafted-input test in `hooks/test-mythos.sh`.
 
