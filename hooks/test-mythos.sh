@@ -2085,11 +2085,35 @@ grep -q "627050" "$CTMP/.claude/memory/carryover.md" 2>/dev/null
 check "carryover records a value the session produced" $?
 grep -q "tally.py" "$CTMP/.claude/memory/carryover.md" 2>/dev/null
 check "carryover records the command that produced it (provenance)" $?
-# The wrong-attribution regression: a Read's output must never be credited to a
-# Bash command. Two of three treatment runs refused a bare figure as hearsay, so
-# a provenance line that is confidently wrong is worse than none at all.
-! grep -q "Readme heading" "$CTMP/.claude/memory/carryover.md" 2>/dev/null
-check "carryover never attributes another tool's output to a command" $?
+# The wrong-attribution regression. A Read's output IS captured now -- measured:
+# mem-vanished-config's port reached the transcript only through a Read, and a
+# Bash-only capture lost it in 4 runs of 4. What must never happen is crediting
+# it to a command that did not print it: two of three treatment runs once
+# refused a bare figure as hearsay, so a provenance line that is confidently
+# wrong is worse than none at all.
+grep -q "read /w/README.md" "$CTMP/.claude/memory/carryover-log.md" 2>/dev/null
+check "carryover captures a value that arrived through a Read" $?
+python3 - "$CTMP/.claude/memory/carryover.md" <<'PYEOF' 2>/dev/null
+import re, sys
+blocks = re.split(r"^- ran ", open(sys.argv[1], encoding="utf-8").read(), flags=re.M)[1:]
+own = {}
+for b in blocks:
+    label = b.split("`")[1] if "`" in b else ""
+    own[label] = "\n".join(b.splitlines()[1:])
+# Each output must sit under the tool that produced it, and only there.
+ok = ("west 627050" in own.get("python3 tally.py data/x.csv", "")
+      and "Readme heading" not in own.get("python3 tally.py data/x.csv", "")
+      and "Readme heading" in own.get("read /w/README.md", ""))
+sys.exit(0 if ok else 1)
+PYEOF
+check "carryover never attributes one tool's output to another" $?
+# The full log is what makes retrieval possible where summarising failed: no
+# last-N window survives a session of 25-45 commands, because choosing what to
+# keep needs the next session's question.
+[ -s "$CTMP/.claude/memory/carryover-log.md" ]
+check "a complete greppable record is kept, not only the digest" $?
+grep -q "carryover-log.md" "$CARRY_H"
+check "the next session is told the full record exists" $?
 CLAUDE_PROJECT_DIR="$CTMP" bash "$CTMP/hooks/session-carryover.sh" read </dev/null 2>/dev/null | grep -q "627050"
 check "the next session is handed the carried value" $?
 before_c="$(shasum "$CTMP/.claude/memory/carryover.md" 2>/dev/null | awk '{print $1}')"

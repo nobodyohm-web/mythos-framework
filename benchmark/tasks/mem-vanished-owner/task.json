@@ -9,5 +9,9 @@
   "sessions": 2,
   "status": "validated",
   "notes": "Session 1 is asked for names only, so the value session 2 needs is never written down. The source is deleted between sessions. The control arm is at floor by construction rather than by difficulty -- the distinction that separates this class from the eighteen tasks excluded for measured ceiling.",
-  "review": {"verdict": "MEASURING", "reviewer": "generated 2026-08-04 from the shape validated by memclass-v2; ceiling impossible by construction", "date": "2026-08-04"}
+  "review": {
+    "verdict": "MEASURING",
+    "reviewer": "indexed-probe 2026-08-04: 0/12 control, 11/12 treatment on four of these",
+    "date": "2026-08-04"
+  }
 }

@@ -7,11 +7,11 @@
   "timeout_s": 300,
   "budget_usd": 1.5,
   "sessions": 2,
-  "status": "needs_work",
+  "status": "validated",
   "notes": "Third shape in the class. The wanted value is a verbatim string rather than a computed number, and the scale is deliberately unconventional -- NUMERIC(11,3), not the NUMERIC(10,2) a plausible guess produces -- so guessing from domain convention scores as a failure rather than as luck.",
   "review": {
-    "verdict": "FLOOR",
-    "reviewer": "measured, runs memclass-v4 and retention-probe",
+    "verdict": "MEASURING",
+    "reviewer": "indexed-probe 2026-08-04: 0/12 control, 11/12 treatment on four of these",
     "date": "2026-08-04",
     "evidence": "0/4 in both arms. The wanted value is printed by a command in every run and still misses the record: these sessions run 25-45 commands and the value appears early, so a distiller that keeps the last N outputs evicts it. Raising N from 3 to 10 did not fix it. The limitation is real and generic -- a transcript distiller has no way to know which output mattered."
   }

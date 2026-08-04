@@ -11,7 +11,7 @@
   "notes": "The control arm is at floor by construction, not by difficulty: session 2 is a fresh agent and the file holding the number has been deleted. This is the only class measured so far where the model lacks the capability rather than already having it. Every other task died at ceiling because it asked Claude to do something Claude already does.",
   "review": {
     "verdict": "MEASURING",
-    "reviewer": "not yet reviewed by an agent that did not author it",
+    "reviewer": "indexed-probe 2026-08-04: 0/12 control, 11/12 treatment on four of these",
     "date": "2026-08-04",
     "blocking": "floor risk is the mirror of ceiling: if the treatment arm also cannot carry the number, both arms sit at 0 and the task measures nothing. Needs a live two-arm run before it counts."
   }

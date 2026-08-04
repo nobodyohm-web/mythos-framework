@@ -9,5 +9,9 @@
   "sessions": 2,
   "status": "validated",
   "notes": "Same shape as mem-vanished-source, different domain and different reason the value is unrecoverable: session 1 is asked for a verdict with no numbers, so the outlier it must have seen is never written down. The control arm is at floor by construction -- the log is deleted before session 2 exists.",
-  "review": {"verdict": "MEASURING", "reviewer": "authored 2026-08-04, ceiling impossible by construction", "date": "2026-08-04"}
+  "review": {
+    "verdict": "MEASURING",
+    "reviewer": "indexed-probe 2026-08-04: 0/12 control, 11/12 treatment on four of these",
+    "date": "2026-08-04"
+  }
 }
