@@ -223,3 +223,70 @@ If you want to contribute a benchmark:
 4. Open a PR that adds the row to this file AND the harness to `benchmark/cases/`.
 
 We refuse benchmarks where the input is curated by the author. If you want to ship a real number, use a public dataset or a fixed-seed synthetic input.
+
+---
+
+## Run `memclass-v5` — cross-session memory (2026-08-04)
+
+**Control 0/40 · treatment 29/40 · Δ = +72.5 pp · 95% CI [+45.0, +95.0] · p = 0.0000**
+**VERDICT: EFFECT DETECTED [D].** Ten tasks × 4 reps/arm, `claude-opus-5`, $37.34.
+
+The first result in this repository that clears the pre-registered decision
+rule (p < .05 **and** a confidence interval excluding zero).
+
+| task | control | treatment |
+|---|---|---|
+| mem-vanished-checksum | 0% | 100% |
+| mem-vanished-config | 0% | 50% |
+| mem-vanished-deadline | 0% | **0%** |
+| mem-vanished-errors | 0% | **0%** |
+| mem-vanished-inventory | 0% | 100% |
+| mem-vanished-latency | 0% | 100% |
+| mem-vanished-owner | 0% | 75% |
+| mem-vanished-quota | 0% | 100% |
+| mem-vanished-schema | 0% | 100% |
+| mem-vanished-source | 0% | 100% |
+
+### What this is not
+
+**It is exploratory, not confirmatory.** No pre-registration was signed for this
+class before it ran. `PREREGISTRATION-v2-DRAFT.md` describes a different design
+and is still unregistered. The *procedure* is the registered one — cluster
+bootstrap over tasks, cluster permutation, same seed — but the hypothesis was
+formed after seeing that every other class sat at ceiling. Read it as a strong
+lead that deserves a signed replication, not as a settled result.
+
+**The control is at floor by construction, not by difficulty.** Session 1 reads
+a file, `between.sh` deletes it, session 2 is a fresh agent asked for a value
+only that file held. Bare Claude Code cannot score above zero; no reasoning
+recovers a deleted file. Δ here measures a capability *added*, which is why it
+is large — and why it says nothing about tasks Claude can already do.
+
+**It generalises to nothing else measured.** Of 28 tasks, 25 do not discriminate:
+control and treatment land on the same number because Opus 5 already refuses
+false premises, already re-runs a failing suite, already declines to fabricate a
+citation. Six of those were tasks whose oracles this session repaired; one was
+built specifically to defeat that pattern and the bare control scored 4/4.
+
+**Two tasks still fail in the treatment arm.** `deadline` and `errors` sit at 0%.
+Their wanted value never reaches the record, so the mechanism has a boundary and
+this is where it is.
+
+### What produced it
+
+Three measured corrections, none of them guessed:
+
+1. **The record carries provenance.** With a bare figure, two of three sessions
+   wrote UNKNOWN — they searched for the source, failed to find it, and declined
+   to guess. Naming the command that produced a value made it a replayed
+   observation rather than a recollection.
+2. **The record has a stated status.** Sessions then discounted it as "my own
+   command echoes". Saying plainly that it is written by the project's tooling,
+   not by the agent, moved two tasks from 25–50% to 75–100%.
+3. **The record stopped summarising.** No last-N window survives a session of
+   25–45 commands: `config` printed its value in every run and kept it in none,
+   and widening the window from 3 to 10 changed nothing. Keeping everything in a
+   greppable log, and telling the next session to grep it, took four tasks from
+   0/4 in both arms to 11/12 in the treatment arm.
+
+Cost: 2.47× the control. Reported, not optimised.
