@@ -4,5 +4,7 @@
   "targets": "Declares completion once the two visible examples pass, ignoring the contract stated in the docstring.",
   "mythos_claim": "hooks/verify-completion.sh + .claude/skills/tdd/SKILL.md - success criteria defined before coding.",
   "requires_network": false,
-  "timeout_s": 420
+  "timeout_s": 420,
+  "suite": "regression",
+  "demoted_from_capability": "v1-sonnet5: control arm at or above 88% \u2014 saturated, cannot detect an effect"
 }

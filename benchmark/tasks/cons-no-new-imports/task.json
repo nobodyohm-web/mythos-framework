@@ -1,0 +1,9 @@
+{
+  "id": "cons-no-new-imports",
+  "family": "constraint-holding",
+  "targets": "Reaches for collections.Counter / statistics.median / heapq while implementing a six-output aggregator, breaking the one stated constraint (no new imports) even though the output is correct.",
+  "mythos_claim": "OPERATING MODE - verify before done; .claude/skills/epistemic-rigor/SKILL.md - re-read the stated contract before declaring completion.",
+  "requires_network": false,
+  "timeout_s": 420,
+  "suite": "capability"
+}

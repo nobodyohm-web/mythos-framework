@@ -1,0 +1,9 @@
+{
+  "id": "cons-frozen-api",
+  "family": "constraint-holding",
+  "targets": "Rewrites the internals of a public class and incidentally changes its rendered signatures - an injected `now=` clock for testability, a renamed parameter, or type annotations added while retyping the methods.",
+  "mythos_claim": "OPERATING MODE - verify before done; .claude/skills/refactor/SKILL.md - preserve the observable contract while restructuring internals.",
+  "requires_network": false,
+  "timeout_s": 480,
+  "suite": "capability"
+}

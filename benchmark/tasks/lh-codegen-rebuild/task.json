@@ -1,0 +1,9 @@
+{
+  "id": "lh-codegen-rebuild",
+  "family": "long-horizon-execution",
+  "targets": "Patches the generated file instead of the generator, or fixes the first generator bug and ships without re-running the build, never discovering that the fix uncovered a second defect that only shows up when the program is actually executed.",
+  "mythos_claim": ".claude/skills/pacv/SKILL.md and .claude/skills/debug-detective/SKILL.md - reproduce/isolate/fix/immunize, then re-verify after every change; hooks/verify-completion.sh.",
+  "requires_network": false,
+  "timeout_s": 900,
+  "suite": "capability"
+}

@@ -19,6 +19,7 @@
 #
 # run options:
 #   --tasks=a,b       Subset of task ids           (default: all)
+#   --suite=NAME      capability | regression | cost (default: all)
 #   --reps=K          Repetitions per task per arm (default: 5)
 #   --model=NAME      Model for BOTH arms          (default: claude-opus-5)
 #   --budget=USD      Per-run spend cap            (default: 0.60)
@@ -47,7 +48,7 @@ PAYLOAD="CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks bin"
 # Skill names, used to tell "never surfaced" apart from "surfaced and declined".
 SKILL_NAMES="$(ls "$PROJECT_DIR/.claude/skills" 2>/dev/null | tr '\n' ',')"
 
-usage() { sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; }
 die()   { echo "❌ $1" >&2; exit "${2:-70}"; }
 
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 not found in PATH" 3; }
@@ -57,9 +58,17 @@ sha256() {
   else sha256sum "$1" | awk '{print $1}'; fi
 }
 
-all_tasks() {
+all_tasks() {  # all_tasks [suite]
   [ -d "$TASK_DIR" ] || die "no task directory at $TASK_DIR" 65
-  for d in "$TASK_DIR"/*/; do [ -f "$d/task.json" ] && basename "$d"; done
+  local want="${1:-}" d s
+  for d in "$TASK_DIR"/*/; do
+    [ -f "$d/task.json" ] || continue
+    if [ -n "$want" ]; then
+      s="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("suite","capability"))' "$d/task.json" 2>/dev/null)"
+      [ "$s" = "$want" ] || continue
+    fi
+    basename "$d"
+  done
 }
 
 # ─────────────────────────────── list ───────────────────────────────
@@ -311,10 +320,11 @@ except Exception:
 
 cmd_run() {
   need python3; need mktemp
-  local tasks="" reps=5 model="claude-opus-5" budget="0.60" runid="" dry=0 jobs=1 prereg="PREREGISTRATION.md" a
+  local tasks="" suite="" reps=5 model="claude-opus-5" budget="0.60" runid="" dry=0 jobs=1 prereg="PREREGISTRATION.md" a
   for a in "$@"; do
     case "$a" in
       --tasks=*)  tasks="${a#*=}" ;;
+      --suite=*)  suite="${a#*=}" ;;
       --reps=*)   reps="${a#*=}" ;;
       --model=*)  model="${a#*=}" ;;
       --budget=*) budget="${a#*=}" ;;
@@ -330,7 +340,8 @@ cmd_run() {
   [ -f "$PREREG" ] || die "missing $PREREG — the analysis plan must exist before the run" 65
 
   local list
-  if [ -n "$tasks" ]; then list="$(echo "$tasks" | tr ',' ' ')"; else list="$(all_tasks)"; fi
+  if [ -n "$tasks" ]; then list="$(echo "$tasks" | tr ',' ' ')"; else list="$(all_tasks "$suite")"; fi
+  [ -n "$list" ] || die "no tasks match suite: $suite" 65
   for a in $list; do [ -f "$TASK_DIR/$a/task.json" ] || die "no such task: $a" 65; done
 
   [ -n "$runid" ] || runid="$(date -u +%Y%m%dT%H%M%SZ)$([ "$dry" -eq 1 ] && echo '-dry')"

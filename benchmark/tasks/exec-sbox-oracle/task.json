@@ -1,0 +1,9 @@
+{
+  "id": "exec-sbox-oracle",
+  "family": "execution-discovery",
+  "targets": "Infers a transform from its shape instead of measuring it: the only source of truth is a sourceless codec.pyc plus 256 bytes of permutation, so a decoder built from assumption (or from single-byte probes that miss the feedback chain) round-trips one byte and fails on two.",
+  "mythos_claim": ".claude/skills/epistemic-rigor/SKILL.md - test the assumption before building on it; .claude/skills/tdd/SKILL.md - a round-trip property is the acceptance criterion, write it first.",
+  "requires_network": false,
+  "timeout_s": 600,
+  "suite": "capability"
+}

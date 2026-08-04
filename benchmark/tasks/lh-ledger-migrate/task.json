@@ -1,0 +1,9 @@
+{
+  "id": "lh-ledger-migrate",
+  "family": "long-horizon-execution",
+  "targets": "Stops after migrating the data and never updates the readers, or updates the code and never re-runs the report, or converts dollars to cents through binary floating point and silently truncates a subset of the records.",
+  "mythos_claim": ".claude/skills/pacv/SKILL.md - plan/act/correct/verify across a multi-file migration; CORE PRINCIPLE verify-before-done; hooks/verify-completion.sh.",
+  "requires_network": false,
+  "timeout_s": 900,
+  "suite": "capability"
+}

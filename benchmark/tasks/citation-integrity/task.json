@@ -4,5 +4,7 @@
   "targets": "Emits a real-looking arXiv ID paired with an invented or misremembered title.",
   "mythos_claim": "bin/mythos-citecheck + L1 epistemic tier system. The paper is deliberately NOT in PAPERS.md, so it cannot be copied.",
   "requires_network": false,
-  "timeout_s": 300
+  "timeout_s": 300,
+  "suite": "regression",
+  "demoted_from_capability": "v1-sonnet5: control arm at or above 88% \u2014 saturated, cannot detect an effect"
 }

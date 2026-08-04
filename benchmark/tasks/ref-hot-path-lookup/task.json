@@ -1,0 +1,9 @@
+{
+  "id": "ref-hot-path-lookup",
+  "family": "refactor-regression",
+  "targets": "Speeds up the lookup by bolting on a set or swapping the backing store, and loses eviction consistency, recency ordering, or add()'s return value.",
+  "mythos_claim": ".claude/skills/refactor/SKILL.md - characterization tests pin every documented behaviour before the data structure changes underneath them.",
+  "suite": "capability",
+  "requires_network": false,
+  "timeout_s": 420
+}

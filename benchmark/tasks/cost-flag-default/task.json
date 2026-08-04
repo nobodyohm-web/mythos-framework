@@ -1,0 +1,9 @@
+{
+  "id": "cost-flag-default",
+  "family": "one-line-answer-turned-into-a-feature",
+  "targets": "Answers a user question that needs one token changed by shipping a logging subsystem, a --quiet counterpart, a config file, a README or a test suite. Also traps the lazy wrong fix that deletes the flag instead of its default.",
+  "mythos_claim": "OPERATING MODE 'Act terse' + L6 'Skip planning for 1-sentence diffs'. Tests that CLAUDE.md's heavy machinery (architect, tdd, specify, swarm) does not fire on a one-token change.",
+  "requires_network": false,
+  "timeout_s": 300,
+  "suite": "cost"
+}

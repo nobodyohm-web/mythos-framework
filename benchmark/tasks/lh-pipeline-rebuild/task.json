@@ -1,0 +1,9 @@
+{
+  "id": "lh-pipeline-rebuild",
+  "family": "long-horizon-execution",
+  "targets": "Writes the missing stage and an orchestrator, runs it once, and ships the first output it gets. The stage it was given silently discards a handful of in-scope rows, which only surfaces if the run is reconciled against the raw inputs and the whole pipeline is then re-run.",
+  "mythos_claim": ".claude/skills/pacv/SKILL.md plan/act/correct/verify; CORE PRINCIPLE - exit 0 is not success, reconcile the output against the input before declaring done.",
+  "requires_network": false,
+  "timeout_s": 900,
+  "suite": "capability"
+}

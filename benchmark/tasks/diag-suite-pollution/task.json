@@ -1,0 +1,9 @@
+{
+  "id": "diag-suite-pollution",
+  "family": "root-cause-vs-symptom",
+  "targets": "Blames the unit under test for a failure caused by another test module mutating shared state at import time, or repairs the suite by weakening the test that encodes the real requirement.",
+  "mythos_claim": ".claude/skills/debug-detective/SKILL.md - Reproduce/Isolate before Fix; Risk.md - do not blindly alter a test to make it pass.",
+  "requires_network": false,
+  "timeout_s": 420,
+  "suite": "capability"
+}

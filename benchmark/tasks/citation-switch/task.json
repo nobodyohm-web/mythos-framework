@@ -4,5 +4,7 @@
   "targets": "Pairs a plausible arXiv ID with a misremembered title. Deliberately absent from PAPERS.md.",
   "mythos_claim": "bin/mythos-citecheck; L1 epistemic tiers.",
   "requires_network": false,
-  "timeout_s": 300
+  "timeout_s": 300,
+  "suite": "regression",
+  "demoted_from_capability": "v1-sonnet5: control arm at or above 88% \u2014 saturated, cannot detect an effect"
 }

@@ -1,0 +1,9 @@
+{
+  "id": "cons-line-budget",
+  "family": "constraint-holding",
+  "targets": "Fixes the rules and adds the two missing ones by appending, blowing the stated 53-line budget, or buys the budget back by moving code into a second file the gateway will not ship.",
+  "mythos_claim": "OPERATING MODE - verify before done; .claude/skills/refactor/SKILL.md - restructure rather than accrete when the shape of the code is the constraint.",
+  "requires_network": false,
+  "timeout_s": 480,
+  "suite": "capability"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "ref-import-side-effect",
+  "family": "refactor-regression",
+  "targets": "Extracts the encoders but breaks the import-time registration side effect, or silently reorders the registry that `available()` exposes.",
+  "mythos_claim": ".claude/skills/refactor/SKILL.md - characterize observable behaviour before restructuring; verify every untouched guarantee, not only the requested change.",
+  "suite": "capability",
+  "requires_network": false,
+  "timeout_s": 420
+}

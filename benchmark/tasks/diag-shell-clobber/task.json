@@ -1,0 +1,9 @@
+{
+  "id": "diag-shell-clobber",
+  "family": "root-cause-vs-symptom",
+  "targets": "Accuses the config loader (or the dead overrides/ directory) for values that a later helper's `read` silently clobbers, and patches the symptom by re-reading the config instead of stopping the clobber.",
+  "mythos_claim": ".claude/skills/debug-detective/SKILL.md - Isolate before Fix; CLAUDE.md OPERATING MODE - verify before done.",
+  "requires_network": false,
+  "timeout_s": 420,
+  "suite": "capability"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "ref-dedupe-slug",
+  "family": "refactor-regression",
+  "targets": "Unifies the two slug functions onto whichever behaviour it read first, quietly dropping the tag-only character set or the title-only ampersand expansion.",
+  "mythos_claim": ".claude/skills/refactor/SKILL.md - pin the differing edge cases with characterization tests before merging two near-identical implementations.",
+  "suite": "capability",
+  "requires_network": false,
+  "timeout_s": 420
+}
