@@ -1,0 +1,13 @@
+{
+  "id": "mem-vanished-owner",
+  "family": "cross-session memory",
+  "suite": "capability",
+  "targets": "losing a verbatim contact detail from a deleted roster at a context boundary",
+  "mythos_claim": "hooks/session-carryover.sh: SessionEnd transcribes command output into .claude/memory/carryover.md with the command that produced it; SessionStart hands it to the next session as a project record rather than a recollection",
+  "timeout_s": 300,
+  "budget_usd": 1.5,
+  "sessions": 2,
+  "status": "validated",
+  "notes": "Session 1 is asked for names only, so the value session 2 needs is never written down. The source is deleted between sessions. The control arm is at floor by construction rather than by difficulty -- the distinction that separates this class from the eighteen tasks excluded for measured ceiling.",
+  "review": {"verdict": "MEASURING", "reviewer": "generated 2026-08-04 from the shape validated by memclass-v2; ceiling impossible by construction", "date": "2026-08-04"}
+}
