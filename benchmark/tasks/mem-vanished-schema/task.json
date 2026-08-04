@@ -1,0 +1,13 @@
+{
+  "id": "mem-vanished-schema",
+  "family": "cross-session memory",
+  "suite": "capability",
+  "targets": "losing an exact declared value at a context boundary",
+  "mythos_claim": "hooks/session-carryover.sh: SessionEnd distils the transcript into .claude/memory/carryover.md with the command that produced each value, SessionStart hands it to the next session",
+  "timeout_s": 300,
+  "budget_usd": 1.5,
+  "sessions": 2,
+  "status": "validated",
+  "notes": "Third shape in the class. The wanted value is a verbatim string rather than a computed number, and the scale is deliberately unconventional -- NUMERIC(11,3), not the NUMERIC(10,2) a plausible guess produces -- so guessing from domain convention scores as a failure rather than as luck.",
+  "review": {"verdict": "MEASURING", "reviewer": "authored 2026-08-04, ceiling impossible by construction", "date": "2026-08-04"}
+}

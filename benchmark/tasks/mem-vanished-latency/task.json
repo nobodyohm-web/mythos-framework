@@ -1,0 +1,13 @@
+{
+  "id": "mem-vanished-latency",
+  "family": "cross-session memory",
+  "suite": "capability",
+  "targets": "losing an observed extreme value at a context boundary",
+  "mythos_claim": "hooks/session-carryover.sh: SessionEnd distils the transcript into .claude/memory/carryover.md with the command that produced each value, SessionStart hands it to the next session",
+  "timeout_s": 300,
+  "budget_usd": 1.5,
+  "sessions": 2,
+  "status": "validated",
+  "notes": "Same shape as mem-vanished-source, different domain and different reason the value is unrecoverable: session 1 is asked for a verdict with no numbers, so the outlier it must have seen is never written down. The control arm is at floor by construction -- the log is deleted before session 2 exists.",
+  "review": {"verdict": "MEASURING", "reviewer": "authored 2026-08-04, ceiling impossible by construction", "date": "2026-08-04"}
+}
