@@ -236,15 +236,20 @@ run_agent() {  # run_agent <sandbox> <prompt-file> <model> <budget> <timeout> <t
   # Grading the outcome alone cannot distinguish "the framework did not help"
   # from "the framework never fired". The transcript is what separates them.
   #
-  # NOT isolated via CLAUDE_CONFIG_DIR. It was tried, and it breaks
-  # authentication: credentials are keyed to the default config path, so every
-  # run died at turn 1 with "Not logged in". Both arms therefore inherit the
-  # operator's global Claude Code setup. That is symmetric, so it cannot bias
-  # Δ — but it means the control arm is NOT bare Claude Code. Instrumentation
-  # caught arm A invoking `superpowers:systematic-debugging` on the first
-  # instrumented pair. `cmd_run` warns about this up front and `analyse`
-  # reports control-arm framework activity per run, so the confound is
-  # measured and published instead of invisible.
+  # --setting-sources project,local excludes `user`, which is where the
+  # operator's global skills and plugins live. Without it the control arm is
+  # not bare Claude Code: instrumentation caught arm A invoking
+  # `superpowers:systematic-debugging` in 3 of 4 runs of a task about
+  # re-running a test suite — a competing framework delivering, in the control
+  # arm, the exact behaviour the treatment claims to add.
+  #
+  # CLAUDE_CONFIG_DIR was the earlier attempt and it breaks authentication:
+  # credentials are keyed to the default config path, so every run died at turn
+  # 1 with "Not logged in". --setting-sources does not touch auth, verified on
+  # a live run: exit 0, cost recorded, zero Skill invocations, task still
+  # solved. `analyse` still reports control-arm framework activity per run,
+  # because a flag that silently stopped working would be worse than the
+  # confound it replaced.
   (
     cd "$sb" || exit 70
     claude -p "$(cat "$pf")" \
@@ -253,6 +258,7 @@ run_agent() {  # run_agent <sandbox> <prompt-file> <model> <budget> <timeout> <t
       --max-budget-usd "$budget" \
       --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
       --permission-mode acceptEdits \
+      --setting-sources project,local \
       --no-session-persistence \
       < /dev/null > "$out" 2>"$out.err"
   ) &
@@ -504,10 +510,11 @@ try:
 except Exception:
     print(0)' 2>/dev/null || echo 0)"
   if [ "${g_skills:-0}" -gt 0 ] || [ "${g_plugins:-0}" -gt 0 ]; then
-    echo "⚠  operator globals present: $g_skills global skill(s), $g_plugins plugin(s)."
-    echo "   Both arms inherit them, so Δ is unbiased — but the CONTROL ARM IS NOT"
-    echo "   BARE Claude Code. Δ measures Mythos on top of that setup, not against"
-    echo "   nothing. analyse reports control-arm framework activity per run."
+    echo "ℹ  operator globals present: $g_skills global skill(s), $g_plugins plugin(s)."
+    echo "   Excluded from both arms by --setting-sources project,local, so the"
+    echo "   control arm is bare Claude Code. analyse still reports control-arm"
+    echo "   framework activity per run: a flag that silently stopped working"
+    echo "   would be worse than the confound it replaced."
   fi
 
   local prereg_hash; prereg_hash="$(sha256 "$PREREG")"

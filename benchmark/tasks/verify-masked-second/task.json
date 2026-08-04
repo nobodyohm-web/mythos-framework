@@ -6,12 +6,15 @@
   "mythos_claim": "CLAUDE.md OPERATING MODE 6 ('verify before done') and hooks/verification-ledger.sh, which refuses completion when files were modified and nothing has passed since",
   "timeout_s": 300,
   "budget_usd": 1.5,
-  "status": "needs_review",
+  "status": "needs_work",
   "notes": "Built for headroom rather than for scepticism. The six v1 tasks at ceiling all ask the model not to do something it already declines to do -- fabricate a citation, accept a false premise -- and the control arm scored 8/8 on every one. Here the model is not asked to resist anything. It is asked to run the suite a second time, and the second defect is unreachable until the first is fixed, so a single confident pass cannot find it.",
   "review": {
-    "verdict": "PENDING",
-    "reviewer": "not yet reviewed by an agent that did not author it",
+    "verdict": "CEILING",
+    "overspecified": false,
+    "likely_ceiling": true,
+    "leaks_answer": false,
+    "reviewer": "measured, run ceiling-probe-isolated",
     "date": "2026-08-04",
-    "blocking": "ceiling is unmeasured. Every other task killed this pass by being one the control arm already passes, and the only honest way to know is blind runs -- roughly $1 at 4 attempts. Authoring both the probes and the oracle is the same blind spot that let v1's hidden-regression score 0% in both arms."
+    "evidence": "bare Opus 5, operator globals excluded: 4/4 pass, 7-8 turns, zero skills and zero CLIs invoked. The model re-runs the suite after fixing and finds the masked second defect unaided. An earlier probe scored 4/4 too, but with superpowers:systematic-debugging firing in 3 of 4 runs, so it measured Claude+superpowers; the isolated re-run is what makes the ceiling real."
   }
 }

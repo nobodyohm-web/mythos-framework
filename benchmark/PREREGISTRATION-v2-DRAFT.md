@@ -199,11 +199,19 @@ has ever been entitled to remove anything.
 
 ## 9. Known limitations — stated before seeing any data
 
-1. **The control arm is not bare Claude Code.** `CLAUDE_CONFIG_DIR` isolation
-   was tried and breaks authentication (credentials are keyed to the default
-   config path; every run died at turn 1). Both arms therefore inherit the
-   operator's global setup. This is symmetric, so it cannot bias Δ — but it
-   means Δ measures Mythos *on top of that setup*, not against nothing.
+1. ~~**The control arm is not bare Claude Code.**~~ **Fixed 2026-08-04.**
+   `--setting-sources project,local` excludes `user`, where the operator's
+   global skills and plugins live. Verified on live runs: authentication is
+   untouched (exit 0, cost recorded), and skill invocations in the control arm
+   went from 3-of-4 to 0-of-4. `CLAUDE_CONFIG_DIR` was the earlier attempt and
+   does break auth; `--setting-sources` does not.
+
+   This mattered more than it looked. The control arm was invoking
+   `superpowers:systematic-debugging` on a task about re-running a test suite —
+   a competing framework delivering, inside the control, the exact behaviour
+   the treatment claims to add. `analyse` still reports control-arm framework
+   activity per run, because a flag that silently stopped working would be
+   worse than the confound it replaced.
 2. **28 tasks is still small.** The MDE is what it is; see §6.
 3. **Tasks are authored by the same system under test.** Adversarial review by a
    separate agent reduces this but does not eliminate it.

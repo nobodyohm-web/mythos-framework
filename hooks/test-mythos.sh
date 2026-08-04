@@ -1946,6 +1946,19 @@ check "no task with a PENDING review is in the runnable set" $?
 grep -q '\[ "\$st" = "validated" \] || continue' "$BENCH"
 check "status filter is an allow-list, not a deny-list" $?
 
+# 7n.7 The control arm must be bare Claude Code. Without --setting-sources the
+# operator's global install loads into BOTH arms, and instrumentation caught the
+# control invoking superpowers:systematic-debugging in 3 of 4 runs of a task
+# about re-running a test suite -- a competing framework delivering, inside the
+# control arm, the exact behaviour the treatment claims to add. Symmetric, so it
+# cannot bias Δ, but it makes Δ a comparison against the wrong baseline.
+grep -q -- "--setting-sources project,local" "$BENCH"
+check "runs exclude the operator's global skills and plugins" $?
+# --bare would also exclude them, and would silently neuter the treatment: it
+# skips hooks, and the hooks are half of what arm B is.
+grep -q -- "--bare" "$BENCH" && ! grep -qE '^\s+--bare' "$BENCH"
+check "runs never pass --bare, which would skip the treatment's hooks" $?
+
 # 7n.3 An underpowered study does not give a weak answer, it gives an unreadable
 # one, and it costs real money to do so. The floor is enforced at the cheapest
 # possible place: before the first API call.
