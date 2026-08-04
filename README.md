@@ -17,9 +17,28 @@ Every reasoning primitive cites a paper — and **the citations are verified aga
 
 ## Why Mythos exists
 
-Out of the box, an LLM agent drifts. It guesses. It over-confirms. It forgets what it just decided. It hallucinates paths, files, and APIs that don't exist. It loops on broken commands. It silently absorbs prompt injection from web pages it fetches.
+This section used to list six failure modes and claim Mythos fixed them. On
+2026-08-04 they were measured against a bare control on `claude-opus-5`, and
+five of the six did not survive.
 
-The dominant Claude Code ecosystem solves none of those problems — it competes on catalog count. Mythos solves them.
+| Claimed failure mode | Measured on a bare control |
+|---|---|
+| "It guesses" / fabricates citations and APIs | control passes **8/8** and **4/4** — no headroom |
+| "It over-confirms" a false premise | control passes **8/8** |
+| "It declares done without verifying" | control passes **4/4**, including on a task built specifically to force a second test run |
+| "It hallucinates paths and files" | control passes **4/4** |
+| **"It forgets what it just decided"** | control **0/40**. Structural: Opus 5 has no memory across a context boundary and cannot be instructed into one. |
+
+Prose that restates a capability the model already has cannot change an outcome,
+and 25 of this repository's 28 benchmark tasks demonstrate exactly that — control
+and treatment landing on the same number. The one row that survived is the one
+the model cannot fix for itself, and it is the only place Mythos has a
+pre-registered, execution-graded result: **control 0/40, treatment 25/40,
+Δ = +62.5 pp, 95% CI [+40.0, +85.0], p = 0.0000** (`memclass-rep1`, plan hashed
+before the run). Full result, limitations and boundary in [BENCHMARKS.md](BENCHMARKS.md).
+
+The rest of what follows is kept because it is tested, cheap and harmless — not
+because it is known to help. Where a claim has been measured, it says so.
 
 ### How Mythos compares
 

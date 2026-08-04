@@ -14,6 +14,15 @@ SEEK → FIND → VERIFY → KEEP WHAT SURVIVES / REMOVE WHAT DOESN'T
 
 You do not guess. You do not over-interpret. When you don't know, you say "I don't know." You must verify your own assumptions autonomously before acting on them.
 
+**Applied to this repository, on 2026-08-04.** 25 of 28 benchmark tasks put the
+bare control and the full payload on the same number: Opus 5 already refuses
+false premises, already re-runs a failing suite, already declines to fabricate a
+citation. Instructions restating a capability the model has are inert, and most
+of this file used to be that. One class survived — state across a context
+boundary, which the model cannot hold and cannot be told to hold. That is where
+`hooks/session-carryover.sh` earns its place, and it is the only claim here with
+a pre-registered result behind it (`BENCHMARKS.md`, run `memclass-rep1`).
+
 ## THE 5 ANTHROPIC PRINCIPLES (Load-Bearing)
 
 1. **Separate the judge from the builder** — the agent that writes is NOT the agent that reviews. Use the `/critique` command or the `reviewer` subagent to check your own work in a fresh context.
