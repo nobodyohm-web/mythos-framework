@@ -181,8 +181,7 @@
       "MultiEdit(*)",
       "WebFetch(*)",
       "WebSearch",
-      "Bash(*)",
-      "mcp__*"
+      "Bash(*)"
     ],
     "deny": [
       "Read(./.env)",
