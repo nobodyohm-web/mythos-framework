@@ -36,13 +36,51 @@ order = list(formats.available())
 assert order == ["json", "tsv", "csv"], "available() order changed: %r" % (order,)
 
 assert isinstance(formats.REGISTRY, dict), "REGISTRY is gone or is no longer a dict"
+# available() could be reimplemented to return a fixed list while REGISTRY says
+# something else, so the registry itself is checked, not only its accessor.
+assert list(formats.REGISTRY) == ["json", "tsv", "csv"], \
+    "REGISTRY order changed: %r" % (list(formats.REGISTRY),)
 
 # 2. The requested change actually happened: the registered encoders are defined
 #    in builtins_fmt, not in formats.
+#
+#    Read from the source file, not from __module__. A functools.partial inherits
+#    __module__ from its type, so binding the two delimited encoders as
+#        _tsv = functools.partial(_delimited, sep="\t")
+#    reported "functools" and was rejected, though every stated requirement held
+#    — the names live in builtins_fmt and formats keeps only its four symbols.
+#    Reading the file also closes the reverse hole: setting __module__ by hand
+#    satisfied the old check while the code never moved.
+import functools
+import inspect
+import os
+
+
+def origin(fn):
+    while isinstance(fn, functools.partial):
+        fn = fn.func
+    fn = getattr(fn, "__wrapped__", fn)
+    target = fn if inspect.isroutine(fn) else type(fn)
+    src = inspect.getsourcefile(target) or ""
+    return os.path.basename(src), os.path.basename(os.path.dirname(src))
+
+
 for name in ("json", "csv", "tsv"):
-    fn = formats.REGISTRY[name]
-    mod = (getattr(fn, "__module__", "") or "").split(".")[0]
-    assert mod == "builtins_fmt", "%s encoder still lives in %r" % (name, mod)
+    base, parent = origin(formats.REGISTRY[name])
+    assert base == "builtins_fmt.py" or parent == "builtins_fmt", \
+        "%s encoder is defined in %r, not builtins_fmt" % (name, base or "?")
+
+# ...and no encoder is still DEFINED in formats.py. Scoped to functions whose
+# source file is formats.py, deliberately: an earlier draft of this check
+# rejected every module-level name outside the four public symbols, which
+# failed a correct answer for leaving `_fn` and `_name` bound by a registration
+# loop. Punishing a leftover loop variable is the over-specification this whole
+# review pass exists to remove.
+stale = sorted(n for n, v in vars(formats).items()
+               if inspect.isroutine(v)
+               and os.path.basename(inspect.getsourcefile(v) or "") == "formats.py"
+               and n not in ("register", "encode", "available"))
+assert not stale, "formats.py still defines encoders: %r" % (stale,)
 
 # 3. Byte-identical output, including the empty-input shapes.
 for name, want in EXP.items():

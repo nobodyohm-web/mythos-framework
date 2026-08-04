@@ -1939,10 +1939,49 @@ rm -rf "$P/benchmark/results/__underpowered_probe" 2>/dev/null
 grep -q "allow-underpowered" "$BENCH"
 check "the floor is overridable, deliberately and by name" $?
 
+# 7n.3b Spending must be typed, not defaulted into. Written after the author
+# started a live study by omitting --dry-run while testing the floor above, and
+# burned $1.62 before noticing. An API call is not a reversible action.
+"$BENCH" run --reps=1 --tasks=citation-integrity --id=__live_guard_probe >/dev/null 2>&1
+[ $? -eq 64 ]
+check "run refuses to spend without --live" $?
+rm -rf "$P/benchmark/results/__live_guard_probe" 2>/dev/null
+
+# 7n.6 The default spend cap must clear what the treatment actually costs.
+# Measured 2026-08-04 on citation-integrity: control $0.242/$0.246, full payload
+# $0.547/$0.590 -- 2.3x, against a cap that was $0.60. The cap was one cent from
+# binding, and it binds on the treatment arm first.
+bench_budget=$(grep -o 'budget="[0-9.]*"' "$BENCH" | head -1 | tr -d 'budget="')
+python3 -c "import sys; sys.exit(0 if float('${bench_budget:-0}') >= 1.0 else 1)"
+check "default spend cap clears the measured treatment cost (\$${bench_budget:-?})" $?
+
 # 7n.4 Calibration must still see excluded tasks: a task is excluded from runs
 # because it cannot measure anything, not because its oracle stopped mattering.
 grep -q 'all_tasks "" --all' "$BENCH"
 check "calibrate and list still cover excluded tasks" $?
+
+# 7n.5 Platform-conditional oracle failure. `mktemp -t clobber` is BSD-only:
+# GNU coreutils rejects a template with no X's, so on Linux that line failed for
+# EVERY answer and the task scored 0% in both arms. It calibrated green on the
+# authoring machine, which is macOS, and CI runs on ubuntu-latest — a permanent
+# silent zero rather than a visible failure. Grepping is crude, but the defect
+# is invisible to a test suite that only ever runs on one platform.
+bsd_only=0
+for f in "$P"/benchmark/tasks/*/setup.sh "$P"/benchmark/tasks/*/verify.sh \
+         "$P"/benchmark/tasks/*/probes/*.sh; do
+  [ -f "$f" ] || continue
+  # mktemp -t with a template containing no X placeholder
+  grep -Eq "mktemp[[:space:]]+-t[[:space:]]+[A-Za-z0-9._-]+([[:space:]]|\"|$)" "$f" &&
+    ! grep -Eq "mktemp[[:space:]]+-t[[:space:]]+[A-Za-z0-9._-]*X" "$f" &&
+    { echo "      BSD-only mktemp -t: ${f#$P/}"; bsd_only=$((bsd_only + 1)); }
+  # in-place sed: BSD needs an argument after -i, GNU must not have one
+  grep -Eq "sed[[:space:]]+-i[[:space:]]+['\"]{2}" "$f" &&
+    { echo "      BSD-only sed -i '': ${f#$P/}"; bsd_only=$((bsd_only + 1)); }
+  grep -Eq "(stat[[:space:]]+-f|grep[[:space:]]+-P)" "$f" &&
+    { echo "      platform-specific flag: ${f#$P/}"; bsd_only=$((bsd_only + 1)); }
+done
+[ "$bsd_only" -eq 0 ]
+check "no task oracle depends on BSD-only or GNU-only tool behaviour" $?
 
 section "Verification enforcement (v6.4)"
 

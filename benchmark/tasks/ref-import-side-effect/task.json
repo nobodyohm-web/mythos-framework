@@ -12,7 +12,9 @@
     "likely_ceiling": false,
     "leaks_answer": true,
     "reviewer": "adversarial agent, did not author the task",
-    "date": "2026-08-04"
+    "date": "2026-08-04",
+    "repaired": "2026-08-04",
+    "repair": "encoder origin read from the source file, not __module__, which rejected functools.partial and accepted a hand-set label"
   },
-  "status": "needs_work"
+  "status": "validated"
 }

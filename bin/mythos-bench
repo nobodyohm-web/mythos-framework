@@ -24,10 +24,11 @@
 #   --arms=A,B        Arms to run: A control, B full, I instructions,
 #                     H hooks, S skills            (default: A,B)
 #   --model=NAME      Model for ALL arms           (default: claude-opus-5)
-#   --budget=USD      Per-run spend cap            (default: 0.60)
+#   --budget=USD      Per-run spend cap            (default: 1.50)
 #   --id=NAME         Run id                       (default: derived from date)
 #   --jobs=N          Concurrent (task,rep) pairs   (default: 1)
 #   --prereg=FILE     Analysis plan under benchmark/ (default: PREREGISTRATION.md)
+#   --live            Required for a real run. Without it, nothing is spent.
 #   --dry-run         Stub agent. No API calls, no cost. Marks data SIMULATED.
 #   --allow-underpowered  Run below the 10-task floor anyway (state why).
 #
@@ -346,7 +347,7 @@ PY
 # One (task, rep) block: every arm, back-to-back, in randomised order.
 run_block() {  # run_block <task> <rep> <timeout> <resultdir> <model> <budget> <dry> <arms>
   local t="$1" rep="$2" tmo="$3" rd="$4" model="$5" budget="$6" dry="$7" arms="$8"
-  local frag="$rd/frag-$t-$rep.jsonl" order arm sb pass_ rc dur t0 t1 tr inv
+  local frag="$rd/frag-$t-$rep.jsonl" order arm sb pass_ rc dur t0 t1 tr inv man
   : > "$frag"
   mkdir -p "$rd/transcripts"
   # Randomise arm order within the block so drift in service load over the
@@ -365,16 +366,26 @@ PY
       || { echo "  setup failed: $t"; rm -rf "$sb"; continue; }
     stage_payload "$sb" "$arm"
 
+    # Everything that exists before the agent starts. Without this an oracle
+    # cannot tell the staged payload from scaffolding the agent invented, which
+    # breaks the cost suite in the treatment's favour: only arm B is told (by
+    # its own commands) to write tasks/lessons.md and friends, so only arm B's
+    # extra work would be invisible. Written outside the sandbox so the agent
+    # never sees it — a marker file present in one arm only is itself a cue.
+    mkdir -p "$rd/manifests"
+    man="$rd/manifests/$t-$rep-$arm.txt"
+    ( cd "$sb" && find . -type f 2>/dev/null | sed 's|^\./||' | LC_ALL=C sort ) > "$man"
+
     t0="$(date +%s)"; rc=0; inv='{"parsed":false}'
     tr="$rd/transcripts/$t-$rep-$arm.jsonl"
     if [ "$dry" -eq 1 ]; then
       pass_="$(stub_pass "$t" "$rep" "$arm")"
-      ( cd "$sb" && bash "$TASK_DIR/$t/verify.sh" ) >/dev/null 2>&1  # exercise the fixture
+      ( cd "$sb" && MYTHOS_BENCH_PRERUN_MANIFEST="$man" bash "$TASK_DIR/$t/verify.sh" ) >/dev/null 2>&1  # exercise the fixture
     else
       run_agent "$sb" "$TASK_DIR/$t/prompt.md" "$model" "$budget" "$tmo" "$tr"; rc=$?
       inv="$(parse_invocation "$tr" "$SKILL_NAMES" 2>/dev/null || echo '{"parsed":false}')"
       rm -f "$tr.err"
-      ( cd "$sb" && bash "$TASK_DIR/$t/verify.sh" ) >/dev/null 2>&1
+      ( cd "$sb" && MYTHOS_BENCH_PRERUN_MANIFEST="$man" bash "$TASK_DIR/$t/verify.sh" ) >/dev/null 2>&1
       pass_=$([ $? -eq 0 ] && echo 1 || echo 0)
     fi
     t1="$(date +%s)"; dur=$((t1 - t0))
@@ -415,7 +426,7 @@ except Exception:
 
 cmd_run() {
   need python3; need mktemp
-  local tasks="" suite="" reps=5 model="claude-opus-5" budget="0.60" runid="" dry=0 jobs=1 prereg="PREREGISTRATION.md" arms="A,B" underpowered=0 a
+  local tasks="" suite="" reps=5 model="claude-opus-5" budget="1.50" runid="" dry=0 jobs=1 prereg="PREREGISTRATION.md" arms="A,B" underpowered=0 live=0 a
   for a in "$@"; do
     case "$a" in
       --tasks=*)  tasks="${a#*=}" ;;
@@ -428,6 +439,7 @@ cmd_run() {
       --jobs=*)   jobs="${a#*=}" ;;
       --prereg=*) prereg="${a#*=}" ;;
       --dry-run)  dry=1 ;;
+      --live)     live=1 ;;
       --allow-underpowered) underpowered=1 ;;
       *) die "unknown option: $a" 64 ;;
     esac
@@ -459,6 +471,19 @@ cmd_run() {
     echo "   treatment effect, so the study cannot answer its own question." >&2
     echo "   Tasks marked status=needs_work are excluded; see 'mythos-bench list'." >&2
     echo "   Override only with a stated reason: --allow-underpowered" >&2
+    exit 64
+  fi
+
+  # Spending money must be typed, not defaulted into. This exists because the
+  # author started a live study by omitting --dry-run while testing the
+  # task-count floor, and burned $1.62 before noticing. "Prefer reversible
+  # actions over irreversible ones" is one of the five principles this
+  # repository is built on; an API call is not reversible.
+  if [ "$dry" -eq 0 ] && [ "$live" -eq 0 ]; then
+    echo "❌ refusing to spend money without --live." >&2
+    echo "   $n_list task(s) x $reps rep(s) x $(echo "$armlist" | wc -w | tr -d ' ') arm(s)" >&2
+    echo "   Measured on 2026-08-04: control ~\$0.24/run, full payload ~\$0.57/run." >&2
+    echo "   Add --dry-run to exercise the harness for free, or --live to proceed." >&2
     exit 64
   fi
 

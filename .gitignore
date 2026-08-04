@@ -52,3 +52,4 @@ benchmark/results/*/frag-*.jsonl
 benchmark/results/*/transcripts/
 .claude/memory/eval-metrics.jsonl
 .claude/memory/exec-metrics.jsonl
+benchmark/results/.evidence/

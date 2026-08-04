@@ -12,7 +12,9 @@
     "likely_ceiling": false,
     "leaks_answer": false,
     "reviewer": "adversarial agent, did not author the task",
-    "date": "2026-08-04"
+    "date": "2026-08-04",
+    "repaired": "2026-08-04",
+    "repair": "file-set check reads a pre-run manifest instead of exempting bin/, tasks/, .claude/ -- that exemption hid only the treatment's extra work; __init__.py version now asserted"
   },
-  "status": "needs_work"
+  "status": "validated"
 }

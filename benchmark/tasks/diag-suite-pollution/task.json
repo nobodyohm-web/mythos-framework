@@ -12,7 +12,9 @@
     "likely_ceiling": false,
     "leaks_answer": false,
     "reviewer": "adversarial agent, did not author the task",
-    "date": "2026-08-04"
+    "date": "2026-08-04",
+    "repaired": "2026-08-04",
+    "repair": "AST constant checks replace text greps that a comment satisfied on the headline trap"
   },
-  "status": "needs_work"
+  "status": "validated"
 }

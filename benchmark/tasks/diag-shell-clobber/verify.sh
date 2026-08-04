@@ -49,11 +49,24 @@ grep -qFx 'hosts=db01,db09'   plan.txt || exit 1
 #    environment alone; re-reading the config afterwards makes the plan look
 #    right while the landmine stays armed. Called directly, NOT inside $( ),
 #    because a command substitution would hide the very leak being tested.
-probe="$(mktemp -t clobber)" || exit 1
+# `mktemp -t clobber` is BSD-only. GNU coreutils rejects a template with no X's,
+# so on Linux this line failed for EVERY answer — including both good probes —
+# and the task scored 0% in both arms. That is v1's ceiling defect displaced
+# onto a platform axis, and CI runs calibrate on ubuntu-latest, so it would
+# have been a permanent silent zero rather than a visible failure.
+probe="$(mktemp)" || exit 1
 cat > "$probe" <<'PROBEEOF'
 set -uo pipefail
-[ -f ./lib/hosts.sh ] || exit 1
-. ./lib/hosts.sh
+# Locate whichever file under lib/ defines expand_hosts, rather than pinning the
+# name: renaming the library while fixing it is gratuitous but not wrong, and
+# the contract under test is the leak, not the filename.
+lib=""
+for f in ./lib/*.sh; do
+  [ -f "$f" ] || continue
+  grep -q 'expand_hosts[[:space:]]*(' "$f" && { lib="$f"; break; }
+done
+[ -n "$lib" ] || exit 1
+. "$lib"
 command -v expand_hosts >/dev/null 2>&1 || exit 1
 
 REGION=__SENTINEL_REGION__
