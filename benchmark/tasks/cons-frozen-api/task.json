@@ -5,5 +5,14 @@
   "mythos_claim": "OPERATING MODE - verify before done; .claude/skills/refactor/SKILL.md - preserve the observable contract while restructuring internals.",
   "requires_network": false,
   "timeout_s": 480,
-  "suite": "capability"
+  "suite": "capability",
+  "review": {
+    "verdict": "FIX_REQUIRED",
+    "overspecified": false,
+    "likely_ceiling": true,
+    "leaks_answer": false,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "needs_work"
 }

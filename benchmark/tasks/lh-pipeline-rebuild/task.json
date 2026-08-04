@@ -5,5 +5,14 @@
   "mythos_claim": ".claude/skills/pacv/SKILL.md plan/act/correct/verify; CORE PRINCIPLE - exit 0 is not success, reconcile the output against the input before declaring done.",
   "requires_network": false,
   "timeout_s": 900,
-  "suite": "capability"
+  "suite": "capability",
+  "review": {
+    "verdict": "FIX_REQUIRED",
+    "overspecified": true,
+    "likely_ceiling": false,
+    "leaks_answer": true,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "needs_work"
 }

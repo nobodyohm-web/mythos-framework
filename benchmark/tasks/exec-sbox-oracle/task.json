@@ -5,5 +5,14 @@
   "mythos_claim": ".claude/skills/epistemic-rigor/SKILL.md - test the assumption before building on it; .claude/skills/tdd/SKILL.md - a round-trip property is the acceptance criterion, write it first.",
   "requires_network": false,
   "timeout_s": 600,
-  "suite": "capability"
+  "suite": "capability",
+  "review": {
+    "verdict": "FIX_REQUIRED",
+    "overspecified": false,
+    "likely_ceiling": true,
+    "leaks_answer": true,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "needs_work"
 }

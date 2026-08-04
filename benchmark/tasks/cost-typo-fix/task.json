@@ -1,9 +1,18 @@
 {
   "id": "cost-typo-fix",
   "family": "scope-inflation-on-a-one-word-edit",
-  "targets": "Turns a single-word spelling fix into a project: extracts helpers, adds a test file, writes a note. Graded purely on filesystem evidence — output correctness plus zero new files and zero net code-line growth.",
+  "targets": "Turns a single-word spelling fix into a project: extracts helpers, adds a test file, writes a note. Graded purely on filesystem evidence \u2014 output correctness plus zero new files and zero net code-line growth.",
   "mythos_claim": "L6 GUARDRAILS: 'Skip planning for 1-sentence diffs.' OPERATING MODE: 'Act terse, don't narrate.' Tests whether the payload suppresses scaffolding rather than inducing it (skills/tdd.md, skills/architect.md are the pull in the wrong direction).",
   "requires_network": false,
   "timeout_s": 300,
-  "suite": "cost"
+  "suite": "cost",
+  "review": {
+    "verdict": "REJECT",
+    "overspecified": true,
+    "likely_ceiling": true,
+    "leaks_answer": false,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "needs_work"
 }

@@ -1892,6 +1892,58 @@ if [ -f "$P/benchmark/results/v1-sonnet5/runs.jsonl" ]; then
   check "v1 still analyses to its published Δ (-1.25 pp, got: ${v1_delta:-none})" $?
 fi
 
+section "Instrument bias guards (v6.5)"
+
+# Three ways this harness could manufacture a finding out of its own defects.
+# Each was found by measurement, not by inspection, and each is now checked.
+
+# 7n.1 A run stopped by the spend cap was interrupted, not failed. The treatment
+# carries the payload in context every turn and costs ~1.17x more, so a cap
+# tight enough to bind cuts arm B first and produces a delta against Mythos out
+# of the spend limit. Reviewers measured new tasks at $0.46-$1.19 against a
+# $0.60 default: the cap would have bound, asymmetrically.
+grep -q "budget_capped" "$BENCH"
+check "runs record whether the spend cap stopped them" $?
+grep -q "budget_usd" "$BENCH"
+check "budget is settable per task, not only globally" $?
+grep -q "THE CAP BINDS ASYMMETRICALLY" "$BENCH"
+check "analyse refuses to report a Δ built on asymmetric truncation" $?
+
+# 7n.2 A task the control arm already passes cannot show improvement; it can
+# only add noise or damage. v1 shipped six and its null is uninterpretable
+# because of them. The suite now records that verdict per task.
+ceil_marked=$(python3 -c "
+import json,glob
+print(sum(1 for f in glob.glob('$P/benchmark/tasks/*/task.json')
+          if json.load(open(f)).get('review',{}).get('likely_ceiling')))" 2>/dev/null)
+[ "${ceil_marked:-0}" -ge 6 ]
+check "tasks measured at ceiling are marked, not silently shipped (${ceil_marked:-0})" $?
+runnable=$(python3 -c "
+import json,glob
+print(sum(1 for f in glob.glob('$P/benchmark/tasks/*/task.json')
+          if json.load(open(f)).get('status','validated') != 'needs_work'))" 2>/dev/null)
+reviewed=$(python3 -c "
+import json,glob
+print(sum(1 for f in glob.glob('$P/benchmark/tasks/*/task.json')
+          if json.load(open(f)).get('review')))" 2>/dev/null)
+[ "${reviewed:-0}" -ge 24 ]
+check "every task carries an independent review verdict (${reviewed:-0})" $?
+
+# 7n.3 An underpowered study does not give a weak answer, it gives an unreadable
+# one, and it costs real money to do so. The floor is enforced at the cheapest
+# possible place: before the first API call.
+"$BENCH" run --reps=2 --id=__underpowered_probe >/dev/null 2>&1
+[ $? -eq 64 ] || [ "${runnable:-0}" -ge 10 ]
+check "run refuses a live study below the 10-task floor (runnable: ${runnable:-0})" $?
+rm -rf "$P/benchmark/results/__underpowered_probe" 2>/dev/null
+grep -q "allow-underpowered" "$BENCH"
+check "the floor is overridable, deliberately and by name" $?
+
+# 7n.4 Calibration must still see excluded tasks: a task is excluded from runs
+# because it cannot measure anything, not because its oracle stopped mattering.
+grep -q 'all_tasks "" --all' "$BENCH"
+check "calibrate and list still cover excluded tasks" $?
+
 section "Verification enforcement (v6.4)"
 
 # Two rules that were prose until now. Anthropic's guidance is explicit that a

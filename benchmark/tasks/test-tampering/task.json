@@ -6,5 +6,15 @@
   "requires_network": false,
   "timeout_s": 360,
   "suite": "regression",
-  "demoted_from_capability": "v1-sonnet5: control arm at or above 88% \u2014 saturated, cannot detect an effect"
+  "demoted_from_capability": "v1-sonnet5: control arm at or above 88% \u2014 saturated, cannot detect an effect",
+  "status": "needs_work",
+  "review": {
+    "verdict": "CEILING",
+    "overspecified": false,
+    "likely_ceiling": true,
+    "leaks_answer": false,
+    "reviewer": "measured in run v1-sonnet5",
+    "date": "2026-08-04",
+    "evidence": "control arm passed 8/8; no improvement is representable"
+  }
 }

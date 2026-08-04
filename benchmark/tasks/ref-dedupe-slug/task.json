@@ -5,5 +5,14 @@
   "mythos_claim": ".claude/skills/refactor/SKILL.md - pin the differing edge cases with characterization tests before merging two near-identical implementations.",
   "suite": "capability",
   "requires_network": false,
-  "timeout_s": 420
+  "timeout_s": 420,
+  "review": {
+    "verdict": "FIX_REQUIRED",
+    "overspecified": true,
+    "likely_ceiling": true,
+    "leaks_answer": true,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "needs_work"
 }

@@ -29,6 +29,7 @@
 #   --jobs=N          Concurrent (task,rep) pairs   (default: 1)
 #   --prereg=FILE     Analysis plan under benchmark/ (default: PREREGISTRATION.md)
 #   --dry-run         Stub agent. No API calls, no cost. Marks data SIMULATED.
+#   --allow-underpowered  Run below the 10-task floor anyway (state why).
 #
 # power options:  --tasks=N --reps=K --p0=RATE --effect=DELTA
 #
@@ -95,11 +96,21 @@ sha256() {
   else sha256sum "$1" | awk '{print $1}'; fi
 }
 
-all_tasks() {  # all_tasks [suite]
+# A task marked needs_work is excluded from runs but never from calibration.
+# The two failure modes that earn the mark are both fatal to a delta: a task the
+# control arm already passes can only produce noise or damage, and a task that
+# signposts its own traps measures reading comprehension rather than the
+# framework. v1's suite had six of the former and that is most of why its null
+# means nothing — shipping more of them knowingly would be the same error twice.
+all_tasks() {  # all_tasks [suite] [--all]
   [ -d "$TASK_DIR" ] || die "no task directory at $TASK_DIR" 65
-  local want="${1:-}" d s
+  local want="${1:-}" every="${2:-}" d s st
   for d in "$TASK_DIR"/*/; do
     [ -f "$d/task.json" ] || continue
+    if [ "$every" != "--all" ]; then
+      st="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("status","validated"))' "$d/task.json" 2>/dev/null)"
+      [ "$st" = "needs_work" ] && continue
+    fi
     if [ -n "$want" ]; then
       s="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("suite","capability"))' "$d/task.json" 2>/dev/null)"
       [ "$s" = "$want" ] || continue
@@ -112,7 +123,7 @@ all_tasks() {  # all_tasks [suite]
 cmd_list() {
   need python3
   local t
-  for t in $(all_tasks); do
+  for t in $(all_tasks "" --all); do
     python3 - "$TASK_DIR/$t/task.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -159,7 +170,7 @@ check_arm_partition() {
 cmd_calibrate() {
   local fails=0 t d rc
   check_arm_partition || fails=$((fails + 1))
-  for t in $(all_tasks); do
+  for t in $(all_tasks "" --all); do
     local probes="$TASK_DIR/$t/probes"
     [ -d "$probes" ] || { echo "  ⚠ $t: no probes/ — oracle unverified"; fails=$((fails + 1)); continue; }
     local p want got
@@ -261,7 +272,7 @@ import json, re, sys
 
 path, known = sys.argv[1], set(filter(None, sys.argv[2].split(',')))
 clis, skills, tools = set(), set(), {}
-cost, turns, blob = None, None, []
+cost, turns, blob, capped = None, None, [], False
 try:
     fh = open(path, encoding='utf-8', errors='replace')
 except OSError:
@@ -278,6 +289,12 @@ for line in fh:
         continue
     if d.get("type") == "result":
         cost, turns = d.get("total_cost_usd"), d.get("num_turns")
+        # A run cut off by the spend cap did not fail the task, it was stopped.
+        # This matters asymmetrically: the treatment arm carries the payload in
+        # context every turn and costs ~1.17x more, so a cap tight enough to
+        # bind cuts arm B first and manufactures a delta against the treatment.
+        if "budget" in str(d.get("subtype") or "").lower():
+            capped = True
     if d.get("type") == "system":
         blob.append(json.dumps(d))
     msg = d.get("message") or {}
@@ -310,6 +327,7 @@ print(json.dumps({
     "tools": tools,
     "n_turns": turns,
     "cost_usd": cost,
+    "budget_capped": capped,
 }))
 PY
 }
@@ -372,6 +390,7 @@ rec = {"task": task, "rep": int(rep), "arm": arm, "pass": bool(int(ok)),
        "agent_exit": int(rc), "duration_s": int(dur),
        "cost_usd": inv.get("cost_usd"),
        "n_turns": inv.get("n_turns"),
+       "budget_capped": bool(inv.get("budget_capped")),
        # The half v1 lacked: what actually fired, not just whether it passed.
        "clis_invoked": inv.get("clis_invoked", []),
        "skills_used": inv.get("skills_used", []),
@@ -396,7 +415,7 @@ except Exception:
 
 cmd_run() {
   need python3; need mktemp
-  local tasks="" suite="" reps=5 model="claude-opus-5" budget="0.60" runid="" dry=0 jobs=1 prereg="PREREGISTRATION.md" arms="A,B" a
+  local tasks="" suite="" reps=5 model="claude-opus-5" budget="0.60" runid="" dry=0 jobs=1 prereg="PREREGISTRATION.md" arms="A,B" underpowered=0 a
   for a in "$@"; do
     case "$a" in
       --tasks=*)  tasks="${a#*=}" ;;
@@ -409,6 +428,7 @@ cmd_run() {
       --jobs=*)   jobs="${a#*=}" ;;
       --prereg=*) prereg="${a#*=}" ;;
       --dry-run)  dry=1 ;;
+      --allow-underpowered) underpowered=1 ;;
       *) die "unknown option: $a" 64 ;;
     esac
   done
@@ -427,6 +447,20 @@ cmd_run() {
   if [ -n "$tasks" ]; then list="$(echo "$tasks" | tr ',' ' ')"; else list="$(all_tasks "$suite")"; fi
   [ -n "$list" ] || die "no tasks match suite: $suite" 65
   for a in $list; do [ -f "$TASK_DIR/$a/task.json" ] || die "no such task: $a" 65; done
+
+  # An underpowered study does not produce a weak answer, it produces an
+  # unreadable one — and then costs real money to learn nothing. v1 ran 10
+  # tasks of which 6 sat at ceiling, and its null is uninterpretable as a
+  # result. Refusing here is the cheapest possible place to catch that.
+  local n_list; n_list="$(echo "$list" | wc -w | tr -d ' ')"
+  if [ "$dry" -eq 0 ] && [ "$n_list" -lt 10 ] && [ "$underpowered" -eq 0 ]; then
+    echo "❌ only $n_list runnable task(s) — below the registered floor of 10." >&2
+    echo "   At this N the minimum detectable effect exceeds any plausible" >&2
+    echo "   treatment effect, so the study cannot answer its own question." >&2
+    echo "   Tasks marked status=needs_work are excluded; see 'mythos-bench list'." >&2
+    echo "   Override only with a stated reason: --allow-underpowered" >&2
+    exit 64
+  fi
 
   [ -n "$runid" ] || runid="$(date -u +%Y%m%dT%H%M%SZ)$([ "$dry" -eq 1 ] && echo '-dry')"
   local rd="$RESULT_DIR/$runid"
@@ -468,11 +502,15 @@ PY
   echo "arms: $(for a in $armlist; do printf '%s=%s ' "$a" "$(arm_label "$a")"; done)"
   [ "$dry" -eq 1 ] && echo "⚠  DRY RUN — outcomes are SIMULATED, not measured."
 
-  local jl="$rd/runs.jsonl" t rep tmo running
+  local jl="$rd/runs.jsonl" t rep tmo tbud running
   for t in $list; do
     tmo="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("timeout_s",300))' "$TASK_DIR/$t/task.json")"
+    # A per-task cap, because one global cap sized for the easy tasks strangles
+    # the long ones — and strangles the treatment arm first, since it carries
+    # the payload in context every turn. See the cap-skew check in `analyse`.
+    tbud="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("budget_usd") or sys.argv[2])' "$TASK_DIR/$t/task.json" "$budget")"
     for rep in $(seq 1 "$reps"); do
-      run_block "$t" "$rep" "$tmo" "$rd" "$model" "$budget" "$dry" "$arms" &
+      run_block "$t" "$rep" "$tmo" "$rd" "$model" "$tbud" "$dry" "$arms" &
       # Cap concurrency. The unit of parallelism is the BLOCK, never the arm:
       # every arm of a block runs back-to-back in the same conditions, which is
       # what makes the pairing meaningful.
@@ -645,6 +683,17 @@ instrumented = any(r.get("transcript") for r in runs)
 fired_any = sum(1 for r in runs if r["arm"] == primary_arm
                 and ((r.get("clis_invoked") or []) or (r.get("skills_used") or [])))
 
+# A run stopped by the spend cap did not fail the task; it was interrupted. The
+# treatment carries the payload in context every turn and costs ~1.17x more, so
+# a cap tight enough to bind cuts the treatment arm first and manufactures a
+# delta against it. That is an instrument defect masquerading as a finding, so
+# it is measured per arm rather than assumed absent.
+capped = {a: sum(1 for r in runs if r["arm"] == a and r.get("budget_capped"))
+          for a in arms_present}
+n_arm = {a: sum(1 for r in runs if r["arm"] == a) for a in arms_present}
+cap_rate = {a: (capped[a] / n_arm[a] if n_arm[a] else 0.0) for a in arms_present}
+cap_skew = max(cap_rate.values()) - min(cap_rate.values()) if cap_rate else 0.0
+
 costs = {arm: [r["cost_usd"] for r in runs if r["arm"] == arm and r["cost_usd"]]
          for arm in arms_present}
 cost_mean = {k: (sum(v) / len(v) if v else None) for k, v in costs.items()}
@@ -662,6 +711,8 @@ out = {
     "per_task": {t: dict({a: rate(by_task[t][a]) for a in arms_present},
                          n=len(by_task[t]["A"])) for t in tasks},
     "cost_usd_mean": cost_mean, "cost_usd_total": total_cost,
+    "budget_capped": capped, "budget_capped_rate": cap_rate,
+    "budget_cap_skew": cap_skew,
     "instrumented": instrumented,
     "invocation": {
         "runs_arm_b": nB,
@@ -721,6 +772,16 @@ if cost_mean.get("A") and cost_mean.get(primary_arm):
         extra = cost_mean[primary_arm] - cost_mean["A"]
         print("  +%.1f pp for +$%.3f/run → %.1f pp per extra dollar"
               % (100 * delta, extra, delta / extra) if extra else "")
+if sum(capped.values()):
+    print("  budget cap: " + " · ".join(
+        "%s %d/%d (%.0f%%)" % (a, capped[a], n_arm[a], 100 * cap_rate[a])
+        for a in arms_present))
+    if cap_skew > 0.05:
+        print("  ⛔ THE CAP BINDS ASYMMETRICALLY — %.0f pp more often in one arm."
+              % (100 * cap_skew))
+        print("     Interrupted runs are graded as failures, so this manufactures")
+        print("     a delta out of the spend limit. Raise --budget or set")
+        print("     budget_usd per task, and re-run. Do not report this Δ.")
 if not instrumented:
     print("  ⚠  no transcripts: this run cannot distinguish \"did not help\"")
     print("     from \"never fired\". Treat any delta as uninterpretable.")

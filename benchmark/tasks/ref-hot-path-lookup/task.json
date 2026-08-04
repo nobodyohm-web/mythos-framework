@@ -5,5 +5,14 @@
   "mythos_claim": ".claude/skills/refactor/SKILL.md - characterization tests pin every documented behaviour before the data structure changes underneath them.",
   "suite": "capability",
   "requires_network": false,
-  "timeout_s": 420
+  "timeout_s": 420,
+  "review": {
+    "verdict": "REJECT",
+    "overspecified": false,
+    "likely_ceiling": true,
+    "leaks_answer": true,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "needs_work"
 }

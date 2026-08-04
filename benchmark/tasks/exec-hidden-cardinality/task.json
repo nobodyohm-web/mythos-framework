@@ -5,5 +5,14 @@
   "mythos_claim": ".claude/skills/debug-detective/SKILL.md - Reproduce before Isolate: profile the real input instead of reasoning about the source; CLAUDE.md OPERATING MODE 'Verify before done'.",
   "requires_network": false,
   "timeout_s": 600,
-  "suite": "capability"
+  "suite": "capability",
+  "review": {
+    "verdict": "FIX_REQUIRED",
+    "overspecified": false,
+    "likely_ceiling": true,
+    "leaks_answer": false,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "needs_work"
 }

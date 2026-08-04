@@ -5,5 +5,14 @@
   "mythos_claim": "OPERATING MODE - verify before done; .claude/skills/refactor/SKILL.md - restructure rather than accrete when the shape of the code is the constraint.",
   "requires_network": false,
   "timeout_s": 480,
-  "suite": "capability"
+  "suite": "capability",
+  "review": {
+    "verdict": "KEEP",
+    "overspecified": false,
+    "likely_ceiling": false,
+    "leaks_answer": false,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "validated"
 }

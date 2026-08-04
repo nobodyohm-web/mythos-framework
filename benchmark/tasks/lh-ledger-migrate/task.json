@@ -5,5 +5,14 @@
   "mythos_claim": ".claude/skills/pacv/SKILL.md - plan/act/correct/verify across a multi-file migration; CORE PRINCIPLE verify-before-done; hooks/verify-completion.sh.",
   "requires_network": false,
   "timeout_s": 900,
-  "suite": "capability"
+  "suite": "capability",
+  "review": {
+    "verdict": "FIX_REQUIRED",
+    "overspecified": false,
+    "likely_ceiling": true,
+    "leaks_answer": true,
+    "reviewer": "adversarial agent, did not author the task",
+    "date": "2026-08-04"
+  },
+  "status": "needs_work"
 }
