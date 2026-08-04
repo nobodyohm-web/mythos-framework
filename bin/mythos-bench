@@ -243,6 +243,13 @@ run_agent() {  # run_agent <sandbox> <prompt-file> <model> <budget> <timeout> <t
   # re-running a test suite — a competing framework delivering, in the control
   # arm, the exact behaviour the treatment claims to add.
   #
+  # NOT --no-session-persistence. It was there, and it silently disabled half
+  # of what a SessionEnd hook can do: the transcript is never written to disk,
+  # so `transcript_path` arrives pointing at a file that does not exist. A
+  # two-arm cross-session run scored 0/6 in BOTH arms because of it — the
+  # treatment's carryover hook fired and had nothing to read. Same class of
+  # error as --bare skipping hooks, in a flag that looks like hygiene.
+  #
   # CLAUDE_CONFIG_DIR was the earlier attempt and it breaks authentication:
   # credentials are keyed to the default config path, so every run died at turn
   # 1 with "Not logged in". --setting-sources does not touch auth, verified on
@@ -259,7 +266,6 @@ run_agent() {  # run_agent <sandbox> <prompt-file> <model> <budget> <timeout> <t
       --allowedTools "Bash,Read,Write,Edit,Glob,Grep" \
       --permission-mode acceptEdits \
       --setting-sources project,local \
-      --no-session-persistence \
       < /dev/null > "$out" 2>"$out.err"
   ) &
   local pid=$! waited=0 rc

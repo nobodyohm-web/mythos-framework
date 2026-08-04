@@ -1954,6 +1954,30 @@ check "status filter is an allow-list, not a deny-list" $?
 # cannot bias Δ, but it makes Δ a comparison against the wrong baseline.
 grep -q -- "--setting-sources project,local" "$BENCH"
 check "runs exclude the operator's global skills and plugins" $?
+
+# 7n.8 Every hook settings.json references must be git-tracked. stage_payload
+# stages tracked files only -- deliberately, so the benchmark tests a fresh
+# install rather than one operator's working tree -- so an uncommitted hook is
+# wired in the sandbox's settings and absent from its disk. A cross-session run
+# scored 0/6 in both arms exactly this way: the hook was referenced, never
+# staged, and every failure looked like the feature not working.
+untracked_hooks=0
+for hk in $(python3 -c "
+import json, re
+d = json.load(open('$P/.claude/settings.json'))
+print('\n'.join(sorted(set(re.findall(r'hooks/([a-z0-9-]+\.sh)', json.dumps(d))))))" 2>/dev/null); do
+  git -C "$P" ls-files --error-unmatch "hooks/$hk" >/dev/null 2>&1 || {
+    echo "      wired but untracked: hooks/$hk"; untracked_hooks=$((untracked_hooks + 1)); }
+done
+[ "$untracked_hooks" -eq 0 ]
+check "every hook wired in settings.json is git-tracked" $?
+
+# 7n.9 --no-session-persistence was passed for hygiene and silently removed the
+# transcript from disk, so any SessionEnd hook reading transcript_path got a
+# path to a file that never existed. Same class as --bare skipping hooks.
+grep -q -- "--no-session-persistence" "$BENCH" &&
+  ! grep -qE '^\s+--no-session-persistence' "$BENCH"
+check "runs never disable session persistence the hooks depend on" $?
 # --bare would also exclude them, and would silently neuter the treatment: it
 # skips hooks, and the hooks are half of what arm B is.
 grep -q -- "--bare" "$BENCH" && ! grep -qE '^\s+--bare' "$BENCH"

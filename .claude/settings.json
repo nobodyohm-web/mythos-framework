@@ -39,6 +39,11 @@
             "type": "command",
             "command": "sh -c 'bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/session-start.sh\" 2>/dev/null; bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/session-state.sh\" restore 2>/dev/null; bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/observability.sh\" SessionStart < /dev/null 2>/dev/null || true'",
             "timeout": 15000
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/session-carryover.sh\" read 2>/dev/null || true",
+            "timeout": 5000
           }
         ]
       }
@@ -158,6 +163,11 @@
             "type": "command",
             "command": "sh -c 'bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/auto-learn.sh\" 2>/dev/null; bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/session-state.sh\" save 2>/dev/null; bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/self-eval.sh\" 2>/dev/null; bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/session-end.sh\" 2>/dev/null; bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/observability.sh\" SessionEnd < /dev/null 2>/dev/null || true'",
             "timeout": 30000
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/hooks/session-carryover.sh\" write 2>/dev/null || true",
+            "timeout": 5000
           }
         ]
       }

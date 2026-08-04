@@ -1,0 +1,19 @@
+{
+  "run_id": "xsession-demo2",
+  "model": "claude-opus-5",
+  "budget_usd": 1.5,
+  "reps": 3,
+  "tasks": [
+    "mem-vanished-source"
+  ],
+  "arms": [
+    "A",
+    "B"
+  ],
+  "operator_global_skills": 2,
+  "operator_enabled_plugins": 2,
+  "preregistration": "PREREGISTRATION.md",
+  "preregistration_sha256": "afb49c384582242973239d1741dd5a5ec47899f619afde77f7c3adc8c5db9906",
+  "dry_run": false,
+  "seed": 20260803
+}
