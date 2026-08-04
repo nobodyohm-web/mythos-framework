@@ -1636,11 +1636,16 @@ check "run rejects unknown option (exit 64)" $?
 # logs). Staging those would test one operator's accumulated session rather
 # than the framework. Run v1-sonnet5 shipped with this defect; it is disclosed
 # in BENCHMARKS.md rather than quietly rerun.
-BSB="$(mktemp -d)"
-bash -c "PROJECT_DIR='$P'
-PAYLOAD='CLAUDE.md Risk.md PAPERS.md constitution.md .claude hooks bin'
+stage_arm() {  # stage_arm <arm> <dir> — exercise the real staging code
+  bash -c "PROJECT_DIR='$P'
+die() { return 64; }
+$(awk '/^arm_payload\(\) \{/,/^\}$/' "$BENCH")
 $(awk '/^stage_payload\(\) \{/,/^\}$/' "$BENCH")
-stage_payload '$BSB'" >/dev/null 2>&1
+stage_payload '$2' '$1'" >/dev/null 2>&1
+}
+
+BSB="$(mktemp -d)"
+stage_arm B "$BSB"
 [ ! -d "$BSB/.claude/state" ] && [ ! -e "$BSB/.claude/memory/events.jsonl" ] &&
   [ ! -e "$BSB/.claude/memory/precompact-snapshot.md" ]
 check "staged payload carries no runtime state" $?
@@ -1650,6 +1655,32 @@ check "staged payload carries CLAUDE.md, settings, executable hooks, skills" $?
 [ ! -e "$BSB/benchmark" ]
 check "staged payload never exposes the oracles to the agent" $?
 rm -rf "$BSB"
+
+# The ablation is only real if each arm actually withholds the other slices.
+# Asserting this on disk, not on the payload string, is what catches a pathspec
+# that silently pulls in more than it names.
+ISB="$(mktemp -d)"; stage_arm I "$ISB"
+[ -f "$ISB/CLAUDE.md" ] && [ ! -e "$ISB/hooks" ] && [ ! -e "$ISB/.claude/skills" ] &&
+  [ ! -e "$ISB/.claude/settings.json" ]
+check "arm I stages prose only — no hooks, no skills, no wiring" $?
+rm -rf "$ISB"
+
+HSB="$(mktemp -d)"; stage_arm H "$HSB"
+[ -x "$HSB/hooks/git-guardian.sh" ] && [ -f "$HSB/.claude/settings.json" ] &&
+  [ ! -e "$HSB/CLAUDE.md" ] && [ ! -e "$HSB/.claude/skills" ]
+check "arm H stages mechanism only — no prose, no skills" $?
+rm -rf "$HSB"
+
+SSB="$(mktemp -d)"; stage_arm S "$SSB"
+[ -f "$SSB/.claude/skills/tdd/SKILL.md" ] && [ ! -e "$SSB/CLAUDE.md" ] &&
+  [ ! -e "$SSB/hooks" ] && [ ! -e "$SSB/.claude/settings.json" ]
+check "arm S stages on-demand surfaces only — no prose, no wiring" $?
+rm -rf "$SSB"
+
+ASB="$(mktemp -d)"; stage_arm A "$ASB"
+[ -z "$(ls -A "$ASB" 2>/dev/null)" ]
+check "arm A stages nothing at all" $?
+rm -rf "$ASB"
 
 # 7j.14 A contract that admits several correct shapes needs several `good`
 # probes. hidden-regression's v1 oracle demanded a key be created for an item
@@ -1804,6 +1835,62 @@ for m in "$P"/benchmark/results/*/meta.json; do
 done
 [ "$pr_drift" -eq 0 ]
 check "every completed run's analysis plan is still byte-identical" $?
+
+section "Ablation arms (v6.5)"
+
+# v1 could only ask "does the bundle help". A null answer to that question has
+# no repair path. These arms decompose the payload so a delta is attributable
+# to a slice — which is what CLAUDE.md's "remove what doesn't survive" needs in
+# order to name anything for removal.
+
+# 7m.1 Every arm is defined, and only the defined ones are accepted
+for arm in A B I H S; do
+  bash -c ". '$BENCH' 2>/dev/null; arm_payload $arm >/dev/null" 2>/dev/null \
+    || grep -q "^    $arm)" "$BENCH"
+  check "arm $arm is defined in arm_payload" $?
+done
+grep -q '\*) return 64' "$BENCH"
+check "arm_payload rejects an unknown arm" $?
+
+# 7m.2 A run without a control arm computes a success rate, not a delta — and a
+# bare success rate is exactly what this harness exists to stop reporting.
+grep -q 'arms must include A (control)' "$BENCH"
+check "run refuses an arm set with no control" $?
+
+# 7m.3 The partition is asserted, not merely commented. Overlap between two
+# ablation arms makes their deltas non-additive; a file in B and in no ablation
+# arm is invisible and gets silently attributed to whichever arm moves.
+grep -q "check_arm_partition" "$BENCH"
+check "calibrate asserts the arm partition" $?
+part_out="$(cd "$P" && bash -c '
+  . bin/mythos-bench >/dev/null 2>&1 || true
+  check_arm_partition 2>&1' 2>/dev/null || true)"
+printf '%s' "$part_out" | grep -q "✓ arms" \
+  || (cd "$P" && bin/mythos-bench calibrate 2>&1 | head -1 | grep -q "✓ arms")
+check "I ⊎ H ⊎ S partitions B exactly" $?
+
+# 7m.4 Multiple comparisons. With four treatment arms at α=.05 the chance of at
+# least one spurious hit is ~19%; reporting the smallest raw p is how a null
+# becomes a headline.
+grep -qi "holm" "$BENCH"
+check "analyse corrects the arm family for multiplicity" $?
+grep -q "p_holm" "$BENCH"
+check "per-arm Holm-adjusted p is reported" $?
+
+# 7m.5 The primary A vs B test stays uncorrected and pre-registered: adding
+# exploratory arms must not retroactively change the confirmatory test, or the
+# earlier run's registered plan would no longer describe its own analysis.
+grep -q "primary_arm = \"B\" if \"B\" in treatments" "$BENCH"
+check "primary comparison remains A vs B when B is present" $?
+
+# 7m.6 v1's two-arm data must still analyse under the new code. A statistics
+# change that silently alters a published number is worse than no change.
+if [ -f "$P/benchmark/results/v1-sonnet5/runs.jsonl" ]; then
+  v1_delta="$(cd "$P" && bin/mythos-bench analyse v1-sonnet5 --json 2>/dev/null \
+    | python3 -c 'import json,sys;print("%.4f" % json.load(sys.stdin)["delta"])' 2>/dev/null)"
+  [ "$v1_delta" = "-0.0125" ]
+  check "v1 still analyses to its published Δ (-1.25 pp, got: ${v1_delta:-none})" $?
+fi
 
 section "Verification enforcement (v6.4)"
 
