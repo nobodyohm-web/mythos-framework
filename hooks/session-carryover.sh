@@ -44,7 +44,7 @@ import json, os, re, sys
 transcript, out, keep, ts = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 
 edited, verified, results, outputs = [], [], [], []
-pending_bash = None
+bash_cmds = {}
 last_text = ""
 for line in open(transcript, encoding="utf-8", errors="replace"):
     line = line.strip()
@@ -60,13 +60,15 @@ for line in open(transcript, encoding="utf-8", errors="replace"):
             continue
         if c.get("type") == "text" and (msg.get("role") == "assistant"):
             last_text = c.get("text") or last_text
-        if c.get("type") == "tool_result" and pending_bash:
+        # Match on tool_use_id. Pairing "the most recent Bash" with "the next
+        # tool_result" attributes a Read's output to a Bash command, which is a
+        # provenance line that is confidently wrong -- worse than none.
+        if c.get("type") == "tool_result" and c.get("tool_use_id") in bash_cmds:
             body = c.get("content")
             body = body if isinstance(body, str) else json.dumps(body)
             body = "\n".join(l for l in (body or "").splitlines() if l.strip())
             if 0 < len(body) <= 400:
-                outputs.append(body)
-            pending_bash = None
+                outputs.append((bash_cmds[c["tool_use_id"]], body))
         if c.get("type") != "tool_use":
             continue
         inp = c.get("input") or {}
@@ -76,8 +78,9 @@ for line in open(transcript, encoding="utf-8", errors="replace"):
             if f and f not in edited:
                 edited.append(f)
         elif name == "Bash":
-            pending_bash = c.get("id")
             cmd = (inp.get("command") or "").strip()
+            if c.get("id"):
+                bash_cmds[c["id"]] = cmd
             # Only commands that EXECUTE something are worth carrying. "I ran
             # ls" is not a fact about the work; "the suite passed" is.
             if re.search(r'\b(pytest|unittest|jest|vitest|go test|cargo test'
@@ -98,7 +101,7 @@ for m in re.finditer(r'`([^`\n]{1,60})`', last_text or ""):
 # task had asked for names. What it HAD done was print it, and that output is
 # in the transcript. Short outputs are results; long ones are listings, so the
 # length cap is the whole filter and it needs no task-specific knowledge.
-outputs = [o for o in outputs if o][-3:]
+outputs = [o for o in outputs if o[1]][-3:]
 
 if not (edited or verified or results or outputs):
     raise SystemExit(0)
@@ -110,9 +113,16 @@ if verified:
     entry.append("- ran: %s" % "; ".join(verified[:3]))
 if results:
     entry.append("- stated: %s" % ", ".join(results[:6]))
-for o in outputs:
-    entry.append("- produced:")
-    entry.extend("    " + l for l in o.splitlines()[:8])
+# Provenance, not just the value. Measured: two of three sessions that received
+# a bare figure refused to use it and wrote UNKNOWN, having searched for the
+# source, failed to find it, and declined to guess — which is the correct
+# behaviour for a model told not to guess. An orphan number reads as hearsay.
+# The command that produced it makes it a traceable observation instead.
+for cmd, body in outputs:
+    # The sandbox path prefix is noise and eats the visible part of the command.
+    one = re.sub(r"^cd\s+\S+\s*&&\s*", "", " ".join(cmd.split()))
+    entry.append("- ran `%s` and it printed:" % (one[:110] + ("…" if len(one) > 110 else "")))
+    entry.extend("    " + l for l in body.splitlines()[:8])
 entry.append("")
 
 prev = ""
@@ -129,6 +139,11 @@ with open(out, "w", encoding="utf-8") as fh:
              "     touched, what actually ran, what was stated. No advice: a\n"
              "     previous session's opinion reads as evidence while being a\n"
              "     guess. Newest first, %d kept. -->\n\n" % keep)
+    fh.write("Recorded automatically by this project at the end of each session,\n"
+             "from that session's own transcript. Each entry names the command\n"
+             "that produced the output, so a value here is a replayed observation\n"
+             "rather than a recollection. The inputs those commands read may no\n"
+             "longer exist; the outputs are what they printed at the time.\n\n")
     fh.write(merged.rstrip() + "\n")
 PY
     exit 0

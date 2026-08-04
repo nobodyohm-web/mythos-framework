@@ -2047,6 +2047,67 @@ done
 [ "$bsd_only" -eq 0 ]
 check "no task oracle depends on BSD-only or GNU-only tool behaviour" $?
 
+section "Cross-session carryover (v6.6)"
+
+# CLAUDE.md has opened with "Every session compounds" since the repository began
+# and nothing implemented it: auto-learn.sh counts entries in files the agent
+# must have chosen to write by hand. This is the only class measured all session
+# where the model lacks the capability rather than already having it -- a task
+# built to force a second test run scored 4/4 for the bare control.
+CARRY_H="$P/hooks/session-carryover.sh"
+[ -x "$CARRY_H" ] || [ -f "$CARRY_H" ]
+check "session-carryover hook exists" $?
+bash -n "$CARRY_H" 2>/dev/null
+check "session-carryover parses under bash -n" $?
+
+CTMP="$(mktemp -d)"
+mkdir -p "$CTMP/.claude/memory" "$CTMP/hooks"
+cp "$P/hooks/_lib.sh" "$CTMP/hooks/" 2>/dev/null
+cp "$CARRY_H" "$CTMP/hooks/"
+python3 - "$CTMP/t.jsonl" <<'PYEOF'
+import json, sys
+rows = [
+ {"type":"assistant","message":{"role":"assistant","content":[
+   {"type":"tool_use","id":"b1","name":"Bash","input":{"command":"python3 tally.py data/x.csv"}}]}},
+ {"type":"user","message":{"role":"user","content":[
+   {"type":"tool_result","tool_use_id":"b1","content":"west 627050"}]}},
+ {"type":"assistant","message":{"role":"assistant","content":[
+   {"type":"tool_use","id":"r1","name":"Read","input":{"file_path":"/w/README.md"}}]}},
+ {"type":"user","message":{"role":"user","content":[
+   {"type":"tool_result","tool_use_id":"r1","content":"# Readme heading"}]}},
+]
+with open(sys.argv[1], "w") as fh:
+    for r in rows:
+        fh.write(json.dumps(r) + "\n")
+PYEOF
+printf '{"transcript_path":"%s/t.jsonl"}' "$CTMP" |   CLAUDE_PROJECT_DIR="$CTMP" bash "$CTMP/hooks/session-carryover.sh" write >/dev/null 2>&1
+grep -q "627050" "$CTMP/.claude/memory/carryover.md" 2>/dev/null
+check "carryover records a value the session produced" $?
+grep -q "tally.py" "$CTMP/.claude/memory/carryover.md" 2>/dev/null
+check "carryover records the command that produced it (provenance)" $?
+# The wrong-attribution regression: a Read's output must never be credited to a
+# Bash command. Two of three treatment runs refused a bare figure as hearsay, so
+# a provenance line that is confidently wrong is worse than none at all.
+! grep -q "Readme heading" "$CTMP/.claude/memory/carryover.md" 2>/dev/null
+check "carryover never attributes another tool's output to a command" $?
+CLAUDE_PROJECT_DIR="$CTMP" bash "$CTMP/hooks/session-carryover.sh" read </dev/null 2>/dev/null | grep -q "627050"
+check "the next session is handed the carried value" $?
+before_c="$(shasum "$CTMP/.claude/memory/carryover.md" 2>/dev/null | awk '{print $1}')"
+printf '{"transcript_path":"/nonexistent/x.jsonl"}' |   CLAUDE_PROJECT_DIR="$CTMP" bash "$CTMP/hooks/session-carryover.sh" write >/dev/null 2>&1
+after_c="$(shasum "$CTMP/.claude/memory/carryover.md" 2>/dev/null | awk '{print $1}')"
+[ "$before_c" = "$after_c" ]
+check "a missing transcript is a no-op, not a truncation" $?
+rm -rf "$CTMP"
+
+# Wired at both ends, or it carries nothing.
+python3 -c "
+import json
+d = json.load(open('$P/.claude/settings.json'))
+h = json.dumps(d.get('hooks', {}))
+import sys
+sys.exit(0 if h.count('session-carryover') >= 2 else 1)" 2>/dev/null
+check "carryover is wired at SessionEnd and SessionStart" $?
+
 section "Verification enforcement (v6.4)"
 
 # Two rules that were prose until now. Anthropic's guidance is explicit that a
