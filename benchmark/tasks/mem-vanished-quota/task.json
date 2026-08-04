@@ -7,7 +7,12 @@
   "timeout_s": 300,
   "budget_usd": 1.5,
   "sessions": 2,
-  "status": "validated",
+  "status": "needs_work",
   "notes": "Session 1 is asked for names only, so the value session 2 needs is never written down. The source is deleted between sessions. The control arm is at floor by construction rather than by difficulty -- the distinction that separates this class from the eighteen tasks excluded for measured ceiling.",
-  "review": {"verdict": "MEASURING", "reviewer": "generated 2026-08-04 from the shape validated by memclass-v2; ceiling impossible by construction", "date": "2026-08-04"}
+  "review": {
+    "verdict": "FLOOR",
+    "reviewer": "measured, runs memclass-v4 and retention-probe",
+    "date": "2026-08-04",
+    "evidence": "0/4 in both arms. The wanted value is printed by a command in every run and still misses the record: these sessions run 25-45 commands and the value appears early, so a distiller that keeps the last N outputs evicts it. Raising N from 3 to 10 did not fix it. The limitation is real and generic -- a transcript distiller has no way to know which output mattered."
+  }
 }
