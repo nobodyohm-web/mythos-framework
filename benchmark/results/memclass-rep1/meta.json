@@ -1,0 +1,28 @@
+{
+  "run_id": "memclass-rep1",
+  "model": "claude-opus-5",
+  "budget_usd": 1.5,
+  "reps": 4,
+  "tasks": [
+    "mem-vanished-checksum",
+    "mem-vanished-config",
+    "mem-vanished-deadline",
+    "mem-vanished-errors",
+    "mem-vanished-inventory",
+    "mem-vanished-latency",
+    "mem-vanished-owner",
+    "mem-vanished-quota",
+    "mem-vanished-schema",
+    "mem-vanished-source"
+  ],
+  "arms": [
+    "A",
+    "B"
+  ],
+  "operator_global_skills": 2,
+  "operator_enabled_plugins": 2,
+  "preregistration": "PREREGISTRATION-memory.md",
+  "preregistration_sha256": "09df2a6f409b6c4c499b8bb3be0696c2a4f9cff245601e2abdf497c50ec5e2d1",
+  "dry_run": false,
+  "seed": 20260803
+}

@@ -290,3 +290,55 @@ Three measured corrections, none of them guessed:
    0/4 in both arms to 11/12 in the treatment arm.
 
 Cost: 2.47× the control. Reported, not optimised.
+
+---
+
+## Run `memclass-rep1` — confirmatory replication (2026-08-04)
+
+Registered against `benchmark/PREREGISTRATION-memory.md`, committed and hashed
+**before** the run. `analyse` verifies that hash and refuses to run if it moved.
+
+**Control 0/40 · treatment 25/40 · Δ = +62.5 pp · 95% CI [+40.0, +85.0] · p = 0.0000**
+**VERDICT: EFFECT DETECTED [D].** H1 confirmed.
+
+| | exploratory (`memclass-v5`) | confirmatory (`memclass-rep1`) |
+|---|---|---|
+| control | 0/40 | 0/40 |
+| treatment | 29/40 (72.5%) | 25/40 (62.5%) |
+| Δ | +72.5 pp | **+62.5 pp** |
+| 95% CI | [+45.0, +95.0] | **[+40.0, +85.0]** |
+| p | 0.0000 | **0.0000** |
+| plan | none signed in advance | signed and hashed in advance |
+
+Independent data: distinct `runs.jsonl` (sha1 `f2c922ba…` vs `ee07961b…`), 80
+fresh transcripts each, different pass counts. Study costs differ at the fourth
+decimal ($37.3350 vs $37.3376) and round to the same figure by coincidence.
+
+The point estimate fell 10 pp between runs, which is what a first measurement
+usually does. The interval is what carries: both exclude zero, and they overlap.
+
+Per task, both runs: `checksum`, `inventory`, `quota`, `source` at 100% in
+treatment and 0% in control. `deadline` fails in both — the mechanism's boundary
+reproduced, as the plan said it would. `errors`, `owner`, `schema` and `latency`
+moved between runs, which is variance at n=4 per task.
+
+### What is now established, and what is not
+
+**Established.** On this class, the framework takes Claude from a rate that is
+zero by construction to roughly two thirds, at 2.47× the cost, under a plan
+fixed in advance. The mechanism is `hooks/session-carryover.sh` and the claim it
+makes is narrow: Opus 5 has no memory across a context boundary, and this gives
+it one.
+
+**Not established, and not implied.** That the framework improves Claude
+generally. Of 28 tasks in this suite, 25 do not discriminate — control and
+treatment land on the same number because Opus 5 already refuses false premises,
+already re-runs a failing suite, already declines to fabricate a citation. Six
+of those had their oracles repaired on 2026-08-04 and stayed at ceiling; one was
+built specifically to defeat that pattern and the bare control scored 4/4. The
+prose that made up most of this repository is, on everything measured here,
+inert.
+
+**Still open.** The replication shares its suite with the exploratory run, so it
+re-tests the effect and not the task design. Tasks authored after the mechanism
+was frozen, by someone other than the system under test, would test more.
