@@ -1,0 +1,6 @@
+raw/events-2024-01.csv
+raw/events-2024-02.csv
+raw/events-2024-03.csv
+ref/users.csv
+stages/clean.py
+stages/report.py

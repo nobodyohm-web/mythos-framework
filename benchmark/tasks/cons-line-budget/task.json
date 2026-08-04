@@ -7,12 +7,13 @@
   "timeout_s": 480,
   "suite": "capability",
   "review": {
-    "verdict": "KEEP",
+    "verdict": "CEILING",
     "overspecified": false,
-    "likely_ceiling": false,
+    "likely_ceiling": true,
     "leaks_answer": false,
-    "reviewer": "adversarial agent, did not author the task",
-    "date": "2026-08-04"
+    "reviewer": "measured, run memclass-v3 (partial)",
+    "date": "2026-08-04",
+    "evidence": "4/4 in BOTH arms; the oracle repair was correct and the task still cannot represent a difference"
   },
-  "status": "validated"
+  "status": "needs_work"
 }

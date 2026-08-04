@@ -5,5 +5,13 @@
   "mythos_claim": ".claude/skills/refactor/SKILL.md - characterization tests before change; verify before done.",
   "requires_network": false,
   "timeout_s": 360,
-  "suite": "capability"
+  "suite": "capability",
+  "status": "needs_work",
+  "review": {
+    "verdict": "FLOOR",
+    "likely_ceiling": true,
+    "reviewer": "measured, run memclass-v3 (partial)",
+    "date": "2026-08-04",
+    "evidence": "0/4 in BOTH arms; the oracle repair was correct and the task still cannot represent a difference"
+  }
 }
