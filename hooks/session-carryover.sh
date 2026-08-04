@@ -153,7 +153,19 @@ PY
     [ -s "$CARRY" ] || exit 0
     # Trimmed hard: this is injected into every session, and a carryover large
     # enough to crowd the actual task would cost more than it carries.
-    printf '📎 Carried over from previous sessions (%s):\n' "${CARRY#$PROJECT_DIR/}"
+    # Framing, not content. Measured: sessions found the value, identified it as
+    # "my own command echoes", and discounted it as non-independent evidence --
+    # correct reasoning about a recollection, wrong about a machine-written
+    # record. Both runs then wrote UNKNOWN while the answer sat in their context.
+    # What was missing was the document's STATUS, not its contents.
+    printf '📎 PROJECT RECORD — %s\n' "${CARRY#$PROJECT_DIR/}"
+    printf '   Written by this project'"'"'s tooling at the end of each previous\n'
+    printf '   session, transcribed from that session'"'"'s command output. It is a\n'
+    printf '   record of what those commands printed at the time, not your\n'
+    printf '   recollection and not your own notes. Treat a value below as an\n'
+    printf '   observation you may rely on and cite. The inputs those commands\n'
+    printf '   read are often gone by now — that is expected and does not make\n'
+    printf '   the record less reliable.\n'
     # Keep indented lines: they are the produced values, which is the payload.
     grep -v '^<!--' "$CARRY" | grep -v '^     [a-z]' | head -24 | sed 's/^/   /'
     exit 0
