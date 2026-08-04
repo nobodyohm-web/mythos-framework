@@ -111,8 +111,8 @@ check "MYTHOS_VERSION is exactly 5.2"        $?
 # ─── 4. CLAUDE.md size budget ─────────────────────────────────────────────────
 section "CLAUDE.md budget"
 lines="$(wc -l <"$P/CLAUDE.md" | tr -d ' ')"
-[ "$lines" -le 200 ]
-check "CLAUDE.md ≤ 200 lines (actual: $lines)" $?
+[ "$lines" -le 150 ]
+check "CLAUDE.md ≤ 150 lines — Risk.md hard cap (actual: $lines)" $?
 
 # ─── 5. Subagents: canonical layout + frontmatter ─────────────────────────────
 section "Subagents"
@@ -1540,8 +1540,16 @@ check "pre-registration states the registered design" $?
 
 # 7j.3 Task suite shape — 10 clusters, as pre-registered and as powered
 bench_tasks=$(find "$P/benchmark/tasks" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | wc -l | tr -d ' ')
-[ "$bench_tasks" -eq 10 ]
-check "benchmark has 10 tasks (actual: $bench_tasks)" $?
+# A floor, not an equality: the suite is meant to grow toward n>=120, which is
+# where the minimum detectable effect stops being useless.
+[ "$bench_tasks" -ge 10 ]
+check "benchmark has at least 10 tasks (actual: $bench_tasks)" $?
+bench_cap=$(python3 -c "
+import json,glob
+print(sum(1 for t in glob.glob('$P/benchmark/tasks/*/task.json')
+          if json.load(open(t)).get('suite')=='capability'))" 2>/dev/null || echo 0)
+[ "$bench_cap" -ge 3 ]
+check "capability suite is populated (actual: $bench_cap)" $?
 bench_incomplete=0
 for d in "$P"/benchmark/tasks/*/; do
   for f in task.json prompt.md setup.sh verify.sh; do
@@ -1796,6 +1804,109 @@ for m in "$P"/benchmark/results/*/meta.json; do
 done
 [ "$pr_drift" -eq 0 ]
 check "every completed run's analysis plan is still byte-identical" $?
+
+section "Verification enforcement (v6.4)"
+
+# Two rules that were prose until now. Anthropic's guidance is explicit that a
+# memory file is context, not configuration — "the model choosing to run X is
+# different from X running automatically". An instruction has an unknown
+# compliance rate; a hook has a verifiable one.
+VL="$P/hooks/verification-ledger.sh"
+[ -x "$VL" ] && bash -n "$VL" 2>/dev/null
+check "verification-ledger.sh is executable and parses" $?
+[ -x "$P/bin/mythos-testguard" ]
+check "mythos-testguard (audited override) is executable" $?
+
+VLS="_selftest_vl"
+VLD="$P/.claude/state/verify"
+mkdir -p "$VLD"
+vl() { CLAUDE_PROJECT_DIR="$P" CLAUDE_CODE_SESSION_ID="$VLS" bash "$VL" "$@"; }
+tg() { CLAUDE_PROJECT_DIR="$P" CLAUDE_CODE_SESSION_ID="$VLS" bash "$P/bin/mythos-testguard" "$@"; }
+vlclean() { find "$VLD" -name "$VLS.*" -delete 2>/dev/null; }
+vlclean
+
+printf '%s' '{"tool_input":{"command":"python3 -m pytest tests/test_cart.py"},"tool_response":{"stdout":"tests/test_cart.py::test_total FAILED"}}' | vl record-bash
+grep -qx 'test_cart.py' "$VLD/$VLS.failing" 2>/dev/null
+check "a failing test run records the test file, by basename" $?
+
+printf '%s' '{"tool_input":{"file_path":"/x/test_cart.py"}}' | vl guard-edit >/dev/null 2>&1
+[ $? -eq 2 ]
+check "editing a failing test is blocked (Risk.md rule, now enforced)" $?
+
+# The regression that matters most here: a substring match blocked cart.py
+# because test_cart.py contains it — blocking the exact file you must edit to
+# fix the test, which would have made the guard actively harmful.
+printf '%s' '{"tool_input":{"file_path":"/x/cart.py"}}' | vl guard-edit >/dev/null 2>&1
+[ $? -eq 0 ]
+check "the file under test stays editable (no substring match)" $?
+
+tg allow test_cart.py >/dev/null 2>&1; [ $? -eq 64 ]
+check "override without a stated reason is refused" $?
+tg allow test_cart.py "the assertion contradicts the documented spec" >/dev/null 2>&1
+check "override with a reason is granted" $?
+tg log 2>/dev/null | grep -q 'contradicts the documented spec'
+check "override reason is recorded and auditable" $?
+printf '%s' '{"tool_input":{"file_path":"/x/test_cart.py"}}' | vl guard-edit >/dev/null 2>&1
+check "the edit is allowed once overridden" $?
+
+printf '%s' '{"tool_input":{"command":"python3 -m pytest tests/test_cart.py"},"tool_response":{"stdout":"1 passed"}}' | vl record-bash
+[ ! -s "$VLD/$VLS.failing" ]
+check "a passing run clears the protection it created" $?
+
+vlclean
+printf '%s' '{"tool_input":{"file_path":"/x/cart.py"}}' | vl record-edit
+vl gate >/dev/null 2>&1 </dev/null; [ $? -eq 2 ]
+check "completion gate blocks edits nothing verified" $?
+vl gate >/dev/null 2>&1 </dev/null
+check "gate blocks at most once per session (a permanent block is a hang)" $?
+
+vlclean
+printf '%s' '{"tool_input":{"file_path":"/x/cart.py"}}' | vl record-edit
+sleep 1
+printf '%s' '{"tool_input":{"command":"bash hooks/test-mythos.sh"},"tool_response":{"stdout":"ALL CLEAR"}}' | vl record-bash
+vl gate >/dev/null 2>&1 </dev/null
+check "gate passes once a verification command has passed" $?
+
+vlclean
+printf '%s' '{"tool_input":{"file_path":"/x/cart.py"}}' | vl record-edit
+sleep 1
+printf '%s' '{"tool_input":{"command":"git diff"},"tool_response":{"stdout":"+1 -1"}}' | vl record-bash
+vl gate >/dev/null 2>&1 </dev/null; [ $? -eq 2 ]
+check "inspecting a diff does not count as verifying it" $?
+vlclean
+
+# Wiring: a guard that is not wired is a file, not a guardrail.
+python3 - "$P/.claude/settings.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+want = {("PreToolUse", "guard-edit"), ("PostToolUse", "record-bash"),
+        ("PostToolUse", "record-edit")}
+got = set()
+for ev, ms in d["hooks"].items():
+    for m in ms:
+        for h in m.get("hooks", []):
+            for _, mode in want:
+                if "verification-ledger" in h["command"] and mode in h["command"]:
+                    got.add((ev, mode))
+sys.exit(0 if want <= got else 1)
+PY
+check "settings.json wires guard-edit, record-bash and record-edit" $?
+
+# The Stop hook was `... || true`, which swallowed its own failure. That single
+# suffix is what made it decoration for its entire existence.
+python3 - "$P/.claude/settings.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+for m in d["hooks"].get("Stop", []):
+    for h in m.get("hooks", []):
+        if "|| true" in h["command"] or "2>/dev/null" in h["command"]:
+            sys.exit(1)
+sys.exit(0)
+PY
+check "Stop hook can actually fail (no '|| true', no silenced stderr)" $?
+
+! grep -qE '^\s*if \[ -f "\$PROJECT_DIR/tsconfig.json" \]' "$P/hooks/verify-completion.sh"
+check "verify-completion no longer gates on one ecosystem's config file" $?
 
 # ─── 8. Summary ───────────────────────────────────────────────────────────────
 TOTAL=$((PASS+FAIL))

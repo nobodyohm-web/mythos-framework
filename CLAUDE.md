@@ -45,91 +45,40 @@ You do not guess. You do not over-interpret. When you don't know, you say "I don
 
 ---
 
-## L2. KNOWLEDGE — Skills (auto-load when relevant)
+## L2. KNOWLEDGE — Skills
 
-| Skill | Trigger |
-|-------|---------|
-| `.claude/skills/epistemic-rigor/SKILL.md` | Auto-critique, assumption testing, avoiding cognitive drift |
-| `.claude/skills/anti-sycophancy/SKILL.md` | AI Control Protocol: forces objective pushback on flawed user logic |
-| `.claude/skills/epistemic-handoff/SKILL.md`| Babel Protocol: prevents metacognitive poisoning during swarm delegation |
-| `.claude/skills/debug-detective/SKILL.md` | Bug hunting: Reproduce → Isolate → Fix → Immunize |
-| `.claude/skills/architect/SKILL.md` | System design, ADRs, multi-component features |
-| `.claude/skills/code-review/SKILL.md` | Pre-merge multi-dimensional review |
-| `.claude/skills/tdd/SKILL.md` | Test-first development cycle |
-| `.claude/skills/refactor/SKILL.md` | Safe refactoring with characterization tests |
-| `.claude/skills/mcp-orchestrator/SKILL.md` | Cross-dir ops, persistent memory |
-| `.claude/skills/parallel-execution/SKILL.md` | When/how to fan out work across agents |
-| `.claude/skills/self-improve/SKILL.md` | Closed loop: benchmark → lesson/hook → re-run |
-| `.claude/skills/pacv/SKILL.md` | Plan-Act-Correct-Verify cycle for long-horizon tasks |
-| `.claude/skills/gvu/SKILL.md` | Generator-Verifier-Updater triad for self-improvement |
-| `.claude/skills/tot/SKILL.md` | Tree-of-Thoughts state on disk for branching decisions |
-| `.claude/skills/terse-mode/SKILL.md` | Output-token reduction (~65%): no preamble, no recap, final state only |
-| `.claude/skills/multi-provider-routing/SKILL.md` | Run Claude Code against OpenRouter/DeepSeek/Ollama/Gemini via claude-code-router |
-| `.claude/skills/free-claude-code-assessment/SKILL.md` | E/D/C/S verdict on "free claude code" projects + OAuth-proxy safety |
-| `.claude/skills/chain-of-verification/SKILL.md` | Auto-self-checking: draft → verification Qs → fresh-context answers → revise (CoVe, arXiv:2309.11495) |
-| `.claude/skills/self-consistency/SKILL.md` | Sample N reasoning paths, majority-vote final answer (arXiv:2203.11171). +17.9% GSM8K |
-| `.claude/skills/reflexion/SKILL.md` | Cross-attempt episodic memory: verbal RL loop. Failed attempts write reflections; next attempts recall them (arXiv:2303.11366). 91% vs 80% pass@1 HumanEval |
-| `.claude/skills/best-of-n/SKILL.md` | Adaptive test-time compute: classify difficulty → route to N parallel samples → score → pick best (Snell, arXiv:2408.03314). 4× efficiency |
-| `.claude/skills/semantic-entropy/SKILL.md` | **Measure** confidence instead of declaring it: sample N, cluster by meaning, compute entropy (Farquhar et al., Nature 630:625-630, 2024). Detects confabulation |
-| `.claude/skills/judge-bias/SKILL.md` | Debias LLM-as-judge: dual-order (position bias, arXiv:2306.05685) + anonymised authorship (self-preference, arXiv:2404.13076) |
+Skills live in `.claude/skills/<name>/SKILL.md` and Claude Code discovers them
+from their `description` frontmatter. **There is deliberately no index here.**
+One used to exist, and it was the reason nobody noticed the skills were
+installed at the wrong path and never loaded at all — a table of filenames reads
+like a mechanism while being only a sentence. If a skill is not being found, fix
+its description; do not re-add a catalogue.
 
 ---
 
-## L3. COMMANDS — Slash workflow controllers
+## L3. TOOLS — CLIs
 
-| Command / CLI | Purpose |
-|---------|---------|
-| `bin/mythos-research`| Native CLI for web research. Run with `-q "topic" --fetch`. Outputs token-dense JSON. |
-| `bin/mythos-reflect` | Native CLI to build the Reflection Bundle (diffs, AST checks, plan) for the Judge agent. |
-| `bin/mythos-blackboard` | Durable cross-agent state. `write/read/tail/list/clear` topics, tier-tagged. |
-| `bin/mythos-budget` | Per-session tool-call budget tracker. `--json` for CI integration. |
-| `bin/mythos-gvu` | Generator-Verifier-Updater triad orchestrator (arXiv:2512.02731). |
-| `bin/mythos-tot` | Tree-of-Thoughts state CLI (`init/expand/score/best/show`). |
-| `bin/mythos-detect` | Detect host project stack → tag list for the recommender. |
-| `bin/mythos-skill` | Marketplace CLI for skills (`list/search/info/install/verify/recommend/add`). |
-| `bin/mythos-agent` | Marketplace CLI for subagents (same surface as `mythos-skill`). |
-| `bin/mythos-route` | Status/guidance for `claude-code-router` (multi-provider). Read-only — never flips the switch for you. |
-| `bin/mythos-tokens` | Per-session token accounting from Claude Code transcripts. `--json` for CI. |
-| `bin/mythos-fleet` | Multi-worker orchestrator using `claude -p --bare`. Safe defaults (read-only, budget cap, no auto-merge). |
-| `bin/mythos-cove` / `/cove` | Chain-of-Verification: `draft / plan / answer / revise [--iterations N] / status / show`. `--iterations` enables Self-Refine (arXiv:2303.17651). |
-| `bin/mythos-sc` / `/sc` | Self-Consistency: `init / record / vote / status / show`. Majority-vote across N traces. |
-| `bin/mythos-reflexion` / `/reflexion` | Reflexion episodic memory: `record / recall / list / clear`. Persists failure reflections for cross-attempt learning (arXiv:2303.11366). |
-| `bin/mythos-bestofn` / `/bestofn` | Adaptive Best-of-N state machine: `init / record / choose / status / show`. Difficulty-routed compute (arXiv:2408.03314). |
-| `bin/mythos-entropy` / `/entropy` | Semantic entropy: `init / record / cluster / pending / entropy / from-sc`. Measures confabulation risk; refuses to compute on partially-clustered data. |
-| `bin/mythos-judge` / `/judge` | Debiased pairwise judging: `init / add / prompt / verdict / resolve`. Requires BOTH orders; returns `inconclusive` on disagreement rather than breaking the tie. |
-| `bin/mythos-citecheck` | Citation integrity: `scan / verify [--offline] / update-cache / show`. Validates every arXiv ID, title and author against the API. Runs in CI. |
-| `bin/mythos-bench` | **Efficacy**: pre-registered A/B of the payload vs a no-Mythos control, graded by exit codes only. `list / calibrate / run / analyse / report / power`. Proves *improvement*, where the self-tests prove only *integrity*. |
-| `/marketplace` | Browse + install curated skills & agents from `registry/`. |
-| `/skill-install <id>` | Install a single skill (or `--tag` for bulk). |
-| `/agent-install <id>` | Install a single subagent (or `--tag` for bulk). |
-| `/terse` | Activate terse mode (no preamble/recap/narration) — ~65% output token reduction. |
-| `/route` | Inspect / guide multi-provider routing (OpenRouter, DeepSeek, Ollama, Gemini). |
-| `/fleet` | Dispatch + collect parallel `claude -p` workers (optionally routed via `ccr`). |
-| `/mythosrun [task]` | Full autonomous loop (research → plan → execute → verify → learn) |
-| `/assimilate` | Run this when injected into a new repo. Agent scans the host, researches its domain, and adapts. |
-| `/deep-evolve` | The Ultimate Self-Improvement Loop. Unleash the monster. |
-| `/evolve` | Standard self-improvement cycle (research SOTA, rebuild infrastructure) |
-| `/team [task]` | Decompose + dispatch across planner/researcher/implementer/reviewer/tester |
-| `/swarm [task]` | Lightweight subagent fan-out for independent work |
-| `/critique [scope]`| Adversarial review using a fresh-context judge |
-| `/benchmark` | Verifiable evaluation; feeds metrics to self-improvement loop |
-| `/heal [error]` | Self-healing error resolution |
-| `/deepaudit [scope]` | Multi-dimensional security, quality, and epistemic drift audit |
-| `/reflect` | Session retrospective + lesson extraction |
-| `/research [topic]` | Deep web research mode |
-| `/bootstrap` | Project initialization wizard |
-| `/ship` | Production deployment prep |
-| `/diagnose` | Mythos health check (self-test + log tails) |
-| `/learn` | Capture an explicit lesson into `tasks/lessons.md` |
-| `/calibrate` | Calibrate confidence vs actual outcomes |
+Slash commands are discovered from `.claude/commands/`; subagents from
+`.claude/agents/`. Neither is listed here, for the reason above. Run any
+`bin/mythos-*` with no arguments for its usage.
+
+Load-bearing enough to name, because instructions above depend on them:
+
+| CLI | Why it is named here |
+|-----|----------------------|
+| `bin/mythos-citecheck` | L1 requires it before any new citation. Enforced in CI. |
+| `bin/mythos-bench` | Efficacy A/B vs a no-Mythos control, graded by exit codes. The self-tests prove integrity; only this can prove improvement. |
+| `bin/mythos-entropy` | Measures a tier instead of declaring one (L1). |
+| `bin/mythos-research` | Token-dense web research (OPERATING MODE 3). |
+| `bin/mythos-reflect` | Builds the judge's bundle before `/critique` (OPERATING MODE 5). |
 
 ---
 
-## L4. DELEGATION — Subagents (`.claude/agents/<name>.md`)
+## L4. DELEGATION — Subagents
 
-Invoke via Task tool with `subagent_type=<name>`. Models: 8 on **opus** for reasoning/judgment, `researcher` on **sonnet** (fetch+summarize is I/O-bound).
-
-`planner` (DAG decomposition) · `architect` (design+ADR) · `researcher` (web/SOTA) · `implementer` (code from spec) · `tester` (tests + regression) · `reviewer` (adversarial) · `debugger` (root cause) · `optimizer` (perf) · `security-auditor` (OWASP/CVE).
+Invoke via Task tool with `subagent_type=<name>`, defined in `.claude/agents/`.
+Models: 8 on **opus** for reasoning/judgment, `researcher` on **sonnet**
+(fetch+summarize is I/O-bound).
 
 ---
 
