@@ -282,7 +282,7 @@ import json, re, sys
 
 path, known = sys.argv[1], set(filter(None, sys.argv[2].split(',')))
 clis, skills, tools = set(), set(), {}
-cost, turns, blob, capped = None, None, [], False
+cost, turns, blob, capped, sessions = None, None, [], False, 0
 try:
     fh = open(path, encoding='utf-8', errors='replace')
 except OSError:
@@ -298,7 +298,12 @@ for line in fh:
     except ValueError:
         continue
     if d.get("type") == "result":
-        cost, turns = d.get("total_cost_usd"), d.get("num_turns")
+        # Accumulate, never overwrite: a two-session task emits one result
+        # record per session, and taking the last would report half the cost
+        # and half the turns as if the first session had been free.
+        cost = (cost or 0) + (d.get("total_cost_usd") or 0)
+        turns = (turns or 0) + (d.get("num_turns") or 0)
+        sessions += 1
         # A run cut off by the spend cap did not fail the task, it was stopped.
         # This matters asymmetrically: the treatment arm carries the payload in
         # context every turn and costs ~1.17x more, so a cap tight enough to
@@ -338,6 +343,7 @@ print(json.dumps({
     "n_turns": turns,
     "cost_usd": cost,
     "budget_capped": capped,
+    "sessions": sessions,
 }))
 PY
 }
@@ -392,6 +398,20 @@ PY
       ( cd "$sb" && MYTHOS_BENCH_PRERUN_MANIFEST="$man" bash "$TASK_DIR/$t/verify.sh" ) >/dev/null 2>&1  # exercise the fixture
     else
       run_agent "$sb" "$TASK_DIR/$t/prompt.md" "$model" "$budget" "$tmo" "$tr"; rc=$?
+      # Multi-session tasks. Every task before this one started in a fresh
+      # sandbox and ended in one turn, so the suite could not test the one thing
+      # the model structurally cannot do: carry anything across a context
+      # boundary. Session 2 gets a brand-new agent — no history, no memory —
+      # in the SAME directory, after between.sh has removed whatever session 1
+      # was able to read. Only state written to disk survives, and nothing tells
+      # the control arm to write any.
+      if [ -f "$TASK_DIR/$t/prompt-2.md" ]; then
+        [ -f "$TASK_DIR/$t/between.sh" ] && ( cd "$sb" && bash "$TASK_DIR/$t/between.sh" ) >/dev/null 2>&1
+        run_agent "$sb" "$TASK_DIR/$t/prompt-2.md" "$model" "$budget" "$tmo" "$tr.s2"; rc=$?
+        # One record per run: merge the two transcripts so cost, turns and
+        # invocation cover the whole task rather than only its last session.
+        cat "$tr.s2" >> "$tr" 2>/dev/null; rm -f "$tr.s2" "$tr.s2.err"
+      fi
       inv="$(parse_invocation "$tr" "$SKILL_NAMES" 2>/dev/null || echo '{"parsed":false}')"
       rm -f "$tr.err"
       ( cd "$sb" && MYTHOS_BENCH_PRERUN_MANIFEST="$man" bash "$TASK_DIR/$t/verify.sh" ) >/dev/null 2>&1

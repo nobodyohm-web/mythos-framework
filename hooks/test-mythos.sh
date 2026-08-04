@@ -1996,19 +1996,29 @@ check "calibrate and list still cover excluded tasks" $?
 # authoring machine, which is macOS, and CI runs on ubuntu-latest — a permanent
 # silent zero rather than a visible failure. Grepping is crude, but the defect
 # is invisible to a test suite that only ever runs on one platform.
+# Scoped to benchmark/tasks at first, which is how `sed -i ''` survived in
+# hooks/auto-learn.sh: BSD-only, wrapped in `|| true`, so on Linux the session
+# counter silently never incremented. Shipped code is now in scope too.
 bsd_only=0
 for f in "$P"/benchmark/tasks/*/setup.sh "$P"/benchmark/tasks/*/verify.sh \
-         "$P"/benchmark/tasks/*/probes/*.sh; do
+         "$P"/benchmark/tasks/*/probes/*.sh "$P"/hooks/*.sh "$P"/bin/mythos-* \
+         "$P"/install.sh; do
   [ -f "$f" ] || continue
-  # mktemp -t with a template containing no X placeholder
-  grep -Eq "mktemp[[:space:]]+-t[[:space:]]+[A-Za-z0-9._-]+([[:space:]]|\"|$)" "$f" &&
-    ! grep -Eq "mktemp[[:space:]]+-t[[:space:]]+[A-Za-z0-9._-]*X" "$f" &&
+  # This file names every pattern it looks for, so it always matches itself.
+  case "$f" in *test-mythos.sh) continue ;; esac
+  # Executable lines only: a comment explaining a defect is not the defect, and
+  # `stat -f%z || stat -c%s` is already portable by construction.
+  code="$(sed 's/[[:space:]]*#.*$//' "$f")"
+  printf '%s' "$code" | grep -Eq "mktemp[[:space:]]+-t[[:space:]]+[A-Za-z0-9._-]+" &&
+    ! printf '%s' "$code" | grep -Eq "mktemp[[:space:]]+-t[[:space:]]+[A-Za-z0-9._-]*X" &&
     { echo "      BSD-only mktemp -t: ${f#$P/}"; bsd_only=$((bsd_only + 1)); }
-  # in-place sed: BSD needs an argument after -i, GNU must not have one
-  grep -Eq "sed[[:space:]]+-i[[:space:]]+['\"]{2}" "$f" &&
+  printf '%s' "$code" | grep -Eq "sed[[:space:]]+-i[[:space:]]+['\"]{2}" &&
     { echo "      BSD-only sed -i '': ${f#$P/}"; bsd_only=$((bsd_only + 1)); }
-  grep -Eq "(stat[[:space:]]+-f|grep[[:space:]]+-P)" "$f" &&
-    { echo "      platform-specific flag: ${f#$P/}"; bsd_only=$((bsd_only + 1)); }
+  printf '%s' "$code" | grep -Eq "stat[[:space:]]+-f" &&
+    ! printf '%s' "$code" | grep -Eq "stat[[:space:]]+-c" &&
+    { echo "      stat -f with no GNU fallback: ${f#$P/}"; bsd_only=$((bsd_only + 1)); }
+  printf '%s' "$code" | grep -Eq "grep[[:space:]]+-P" &&
+    { echo "      grep -P (not in BSD grep): ${f#$P/}"; bsd_only=$((bsd_only + 1)); }
 done
 [ "$bsd_only" -eq 0 ]
 check "no task oracle depends on BSD-only or GNU-only tool behaviour" $?

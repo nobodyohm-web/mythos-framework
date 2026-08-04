@@ -26,7 +26,24 @@ if [ -f "$PROJECT_DIR/.claude/memory/patterns.json" ]; then
   # Update sessionsCompleted (simple sed since jq may not be available)
   CURRENT_SESSIONS=$(grep -o '"sessionsCompleted": [0-9]*' "$PROJECT_DIR/.claude/memory/patterns.json" | grep -o '[0-9]*')
   NEW_SESSIONS=$((CURRENT_SESSIONS + 1))
-  sed -i '' "s/\"sessionsCompleted\": $CURRENT_SESSIONS/\"sessionsCompleted\": $NEW_SESSIONS/" "$PROJECT_DIR/.claude/memory/patterns.json" 2>/dev/null || true
+  # `sed -i ''` is BSD-only: GNU sed reads the empty string as the script and
+  # the real script as a filename. With `|| true` swallowing the error, the
+  # session counter simply never incremented on Linux and nothing said so.
+  # Written in python for the same reason the benchmark oracles were: one
+  # implementation that behaves identically on both platforms.
+  python3 - "$PROJECT_DIR/.claude/memory/patterns.json" "$NEW_SESSIONS" <<'PY' 2>/dev/null || true
+import json, sys
+path, n = sys.argv[1], int(sys.argv[2])
+try:
+    with open(path, encoding="utf-8") as fh:
+        d = json.load(fh)
+except (OSError, ValueError):
+    raise SystemExit(0)
+d["sessionsCompleted"] = n
+with open(path, "w", encoding="utf-8") as fh:
+    json.dump(d, fh, indent=2)
+    fh.write("\n")
+PY
   echo "  🔄 Sessions completed: $NEW_SESSIONS"
 fi
 
