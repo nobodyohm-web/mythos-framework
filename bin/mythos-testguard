@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# mythos-testguard — the audited escape hatch for hooks/verification-ledger.sh.
+#
+#   Risk.md forbids altering a failing test to make it pass. Sometimes the test
+#   really is wrong. A guardrail that cannot be overridden gets disabled; one
+#   that can be overridden silently is decoration. This one requires a written
+#   reason and keeps it.
+#
+# usage:
+#   mythos-testguard status                 What is currently protected
+#   mythos-testguard allow <file> "<why>"   Permit edits to <file>, on the record
+#   mythos-testguard log                    Every override granted, with reasons
+#   mythos-testguard clear                  Drop all protection (testing only)
+#
+# exit: 0 ok · 64 usage · 65 nothing protected
+set -uo pipefail
+. "${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}/hooks/_lib.sh"
+
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+STATE="$PROJECT_DIR/.claude/state/verify"
+SESSION="$(mythos_session_id 2>/dev/null || echo default)"
+FAILING="$STATE/$SESSION.failing"
+OVERRIDES="$STATE/overrides.jsonl"
+
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+
+case "${1:-}" in
+  status)
+    if [ ! -s "$FAILING" ]; then
+      echo "no test files are protected — no failing run on record"
+      exit 0
+    fi
+    echo "protected (a test run failed and named these):"
+    sort -u "$FAILING" | sed 's/^/  /'
+    ;;
+
+  allow)
+    file="${2:-}"; reason="${3:-}"
+    [ -n "$file" ] || { echo "allow: file required" >&2; usage >&2; exit 64; }
+    # An override with no stated reason is exactly the rubber-stamp the rule
+    # exists to prevent, so it is refused rather than defaulted.
+    [ -n "$reason" ] || { echo "allow: a reason is required — that is the point" >&2; exit 64; }
+    [ -s "$FAILING" ] || { echo "nothing is protected right now" >&2; exit 65; }
+    base="$(basename "$file")"
+    grep -qxF "$base" "$FAILING" 2>/dev/null || { echo "$base is not protected" >&2; exit 65; }
+    mkdir -p "$STATE"
+    printf '{"ts":"%s","file":%s,"reason":%s,"session":%s}\n' \
+      "$(mythos_ts)" "$(mythos_json_escape "$base")" \
+      "$(mythos_json_escape "$reason")" "$(mythos_json_escape "$SESSION")" >> "$OVERRIDES"
+    grep -vxF "$base" "$FAILING" > "$FAILING.tmp" 2>/dev/null || : > "$FAILING.tmp"
+    mv "$FAILING.tmp" "$FAILING"
+    mythos_log_event "testguard_override" "{\"file\":$(mythos_json_escape "$base")}"
+    printf '✓ %s unprotected for this session. Reason recorded in %s\n' \
+      "$base" "${OVERRIDES#$PROJECT_DIR/}"
+    ;;
+
+  log)
+    [ -f "$OVERRIDES" ] || { echo "no overrides granted"; exit 0; }
+    python3 - "$OVERRIDES" <<'PY'
+import json, sys
+for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+    line = line.strip()
+    if not line:
+        continue
+    try:
+        e = json.loads(line)
+    except ValueError:
+        continue
+    print("%s  %-28s %s" % (e.get("ts", "?"), e.get("file", "?"), e.get("reason", "")))
+PY
+    ;;
+
+  clear)
+    : > "$FAILING" 2>/dev/null || true
+    echo "protection cleared"
+    ;;
+
+  ""|-h|--help|help) usage ;;
+  *) echo "unknown subcommand: $1" >&2; usage >&2; exit 64 ;;
+esac
