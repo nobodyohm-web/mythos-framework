@@ -101,7 +101,22 @@ for m in re.finditer(r'`([^`\n]{1,60})`', last_text or ""):
 # task had asked for names. What it HAD done was print it, and that output is
 # in the transcript. Short outputs are results; long ones are listings, so the
 # length cap is the whole filter and it needs no task-specific knowledge.
-outputs = [o for o in outputs if o[1]][-3:]
+# Keep the last N distinct outputs, not the last 3. Measured on memclass-v4:
+# sessions run 25-45 commands, the wanted value is printed early, and a cap of
+# three evicted it before the session ended. Presence in the record tracked the
+# score almost exactly -- mem-vanished-config printed the value 4/4 and carried
+# it 0/4, and scored 0/4; mem-vanished-latency carried it 4/4 and scored 4/4.
+# Ten outputs at <=400 chars caps the record at about 4KB, which is affordable
+# once per session and is the difference between carrying the answer and not.
+seen_out, kept = set(), []
+for cmd, body in reversed(outputs):
+    if body in seen_out:
+        continue
+    seen_out.add(body)
+    kept.append((cmd, body))
+    if len(kept) >= 10:
+        break
+outputs = list(reversed(kept))
 
 if not (edited or verified or results or outputs):
     raise SystemExit(0)
@@ -167,7 +182,7 @@ PY
     printf '   read are often gone by now — that is expected and does not make\n'
     printf '   the record less reliable.\n'
     # Keep indented lines: they are the produced values, which is the payload.
-    grep -v '^<!--' "$CARRY" | grep -v '^     [a-z]' | head -24 | sed 's/^/   /'
+    grep -v '^<!--' "$CARRY" | grep -v '^     [a-z]' | head -70 | sed 's/^/   /'
     exit 0
     ;;
 
